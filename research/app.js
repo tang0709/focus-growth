@@ -6,6 +6,7 @@
   var STORE = new URLSearchParams(location.search).get("syncTest") === "1" ? "fg-research-v1-test" : "fg-research-v1";
   var state = { schemaVersion: 1, papers: [], candidates: [], config: C.clone(C.DEFAULT_CONFIG),
     configHistory: [], configDirty: false, paperDirty: false, reminder: {}, chatUrl: "", remoteRevision: 0 };
+  var storeUnreadable = false;
   var ui = { tab: "today", query: "", status: "all", track: "all", order: "recommend", mode: "default", topic: "",
     notice: "", lastFetch: "", lastError: "" };
   function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (x) {
@@ -16,6 +17,7 @@
   function localLoad() {
     try {
       var saved = JSON.parse(localStorage.getItem(STORE) || "null");
+      if (saved && saved.schemaVersion !== 1) throw new Error("research_schema_migration_required");
       if (saved && saved.schemaVersion === 1) {
         ["papers", "candidates", "configHistory"].forEach(function (k) { if (Array.isArray(saved[k])) state[k] = saved[k]; });
         if (saved.config && saved.config.tracks) state.config = saved.config;
@@ -25,9 +27,10 @@
         state.chatUrl = C.safeUrl(saved.chatUrl || "");
         state.remoteRevision = Number(saved.remoteRevision) || 0;
       }
-    } catch (err) { ui.notice = "本地科研数据读取失败。原工作台数据未受影响，请检查科研数据备份。"; }
+    } catch (err) { storeUnreadable = true; ui.notice = "本地科研数据无法读取或版本不兼容。为了避免覆盖原始科研数据，已禁止向该本地存储写入。请先备份并修复科研数据。原工作台不受影响。"; }
   }
   function save() {
+    if (storeUnreadable) return false;
     try { localStorage.setItem(STORE, JSON.stringify(state)); return true; }
     catch (err) { ui.notice = "科研数据保存失败，可能是本地空间不足。请勿关闭页面，先复制待同步 JSON。"; return false; }
   }
