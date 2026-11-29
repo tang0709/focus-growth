@@ -218,6 +218,20 @@ window.FocusGrowthNotifyTaskChange=dirty;
  window.addEventListener('online',()=>{nextAt=0;return sync(true);});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){nextAt=0;return sync(true);}});
  setInterval(()=>{if(document.visibilityState!=='visible')return;if(session)sync();else if(window.FocusGrowthDeviceSession&&!reconnecting&&Date.now()>=nextAt){restoreDevice().then(ok=>{if(ok)sync(true);}).catch(e=>{nextAt=Date.now()+30000;error=e.message;show();});}},5000);
  // Test seam exposes pure transforms only, never session or credentials.
+ // Narrow mail protocol; never exposes the bearer or arbitrary request paths.
+ window.fgMailRequest=async(action,body)=>{
+  if(TEST)throw Error('mail_unavailable_in_legacy_synthetic_service');
+  if(!session||stale||metaCorrupt||persistenceFailed)throw Error('mail_session_unavailable');
+  if(action==='state'&&body===undefined)return request('/v1/mail/state');
+  if(action==='review'&&body&&Object.keys(body).length===1&&/^[a-f0-9-]{36}$/.test(body.requestId))return request('/v1/mail/review',{requestId:body.requestId});
+  if(action==='feedback'&&body&&/^[A-Za-z0-9_-]{1,100}$/.test(body.recordId)&&Number.isSafeInteger(body.revision)&&body.revision>=0){
+   const keys=Object.keys(body);
+   if(keys.length!==3||!keys.includes('recordId')||!keys.includes('revision'))throw Error('invalid_mail_feedback');
+   if(keys.includes('status')&&['pending','processing','waiting','done','ignored'].includes(body.status))return request('/v1/mail/feedback',{recordId:body.recordId,revision:body.revision,status:body.status});
+   if(keys.includes('priority')&&Number.isInteger(body.priority)&&body.priority>=0&&body.priority<=4)return request('/v1/mail/feedback',{recordId:body.recordId,revision:body.revision,priority:body.priority});
+  }
+  throw Error('unsupported_mail_operation');
+ };
  window.FocusGrowthSyncTransforms={project,merge};
 if(window.FocusGrowthDeviceSession){FocusGrowthDeviceSession.listen(rawRequest,e=>{error=e.message;if(/session_(revoked|unknown|signature|origin|reauthentication)|device_key_not_secure/.test(e.message)){enabled=false;session='';generation++;status='设备认证失效，请重新认证';}else{status=userPaused?'已暂停 · 队列保留':'连接暂时中断 · 正在自动重连';nextAt=0;}show();});restoreDevice().then(ok=>{if(ok)sync(true);}).catch(e=>{error=e.message;status='会话恢复未完成，请检查本地服务或重新配对';show();});}
 })();
