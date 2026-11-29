@@ -1,0 +1,133 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "items"
+  ],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "messageId",
+          "priority",
+          "reason",
+          "summary",
+          "statusRecommendation",
+          "tasks",
+          "scheduleEligible",
+          "replyMode",
+          "replyDraft",
+          "questions"
+        ],
+        "properties": {
+          "messageId": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "integer",
+            "enum": [
+              0,
+              1,
+              2,
+              3,
+              4
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "statusRecommendation": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "processing",
+              "waiting",
+              "done",
+              "ignored",
+              "review"
+            ]
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "title",
+                "kind",
+                "estimateMinutes",
+                "deadlineUtc",
+                "existingTaskId",
+                "autoCreate"
+              ],
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "deadline",
+                    "flexible",
+                    "fixed",
+                    "information"
+                  ]
+                },
+                "estimateMinutes": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "deadlineUtc": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "existingTaskId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "autoCreate": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "scheduleEligible": {
+            "type": "boolean"
+          },
+          "replyMode": {
+            "type": "string",
+            "enum": [
+              "none",
+              "draft",
+              "questions"
+            ]
+          },
+          "replyDraft": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}
