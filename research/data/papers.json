@@ -1,9 +1,20 @@
 {
   "schemaVersion": 1,
-  "revision": 0,
-  "updatedAt": null,
+  "revision": 1,
+  "updatedAt": "2026-11-30T04:47:00.000Z",
   "papers": [],
-  "candidates": [],
+  "candidates": [
+    {
+      "id": "doi:10.1234/fg-connector-acceptance",
+      "doi": "10.1234/fg-connector-acceptance",
+      "sourceUrl": "https://doi.org/10.1234/fg-connector-acceptance",
+      "status": "待推荐",
+      "priority": "medium",
+      "addedAt": "2026-11-30T04:47:00.000Z",
+      "source": "synthetic-connector-acceptance",
+      "note": ""
+    }
+  ],
   "recommendationEvents": [],
   "journalCache": []
 }
