@@ -1,3 +1,8 @@
+# 2026-11-29 · Actual timeline resize merge
+
+- Outward resize can absorb intersected same-state actual groups with compatible task and plan associations; unrelated records still block edits. Partial intersection absorbs the full compatible group. Original rows are retained in adjustment history, and merged time is counted once. Existing future-time validation and undo path retained.
+- Source readback verified; live browser regression and undo behavior not yet verified.
+
 ## 2026-11-25 · V0.4 Outlook-inspired appearance
 
 - Updated `index.html` with a Fluent-inspired blue header, neutral surfaces, compact controls and calendar styling. Preserved four customizable state colors and neutral planned blocks.
