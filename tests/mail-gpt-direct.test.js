@@ -22,3 +22,21 @@ test('routine login confirmation drops P1 to P3 and does not create verification
 test('two-tier rule caps at P4 and does not stack with subscription downgrade',()=>{const w=ws(),r=req(w),a={...item(),subject:'New device login',baselinePriority:2,routineSubscription:true,confirmationOnly:true};const out=g.stage(w,g.empty(),r,result(r,[a]),NOW);assert.equal(out.state.records[0].priority,4);assert.equal(out.addedTasks.length,0);});
 test('explicit incident and visa acknowledgement retain priority',()=>{for(const subject of ['Suspicious login blocked','IMMI Acknowledgement of Application Received','Scholarship application now open']){const w=ws(),r=req(w),a={...item(),subject,confirmationOnly:true};const out=g.stage(w,g.empty(),r,result(r,[a]),NOW);assert.equal(out.state.records[0].priority,1);}});
 test('existing confirmation records migrate once, preserve task links and manual priority',()=>{const w=ws(),r=req(w),a=item();const out=g.stage(w,g.empty(),r,result(r,[a]),NOW),s=out.state;const row=s.records[0];row.subject='ImmiAccount new browser login';delete row.confirmationRuleVersion;delete row.confirmationOnly;const m=g.state(s,NOW);assert.equal(m.records[0].priority,3);assert.deepEqual(m.records[0].taskIds,row.taskIds);assert.equal(g.state(m,NOW).records[0].priority,3);s.feedback[row.threadId]={priority:1};assert.equal(g.state(s,NOW).records[0].priority,1);});
+
+test('bulk done is scoped to selected priority, search and active status',()=>{
+ const rows=[{id:'a',priority:2,status:'pending',subject:'Scholar',taskIds:['task1']},{id:'b',priority:2,status:'processing',subject:'Scholar'},{id:'c',priority:2,status:'waiting',subject:'Other'},{id:'d',priority:1,status:'pending',subject:'Scholar'},{id:'e',priority:2,status:'done',subject:'Scholar'},{id:'f',priority:2,status:'ignored',subject:'Scholar'}];
+ assert.deepEqual(g.bulkDoneIds(rows,'active','2',''),['a','b','c']);
+ assert.deepEqual(g.bulkDoneIds(rows,'active','2','scholar'),['a','b']);
+ assert.deepEqual(g.bulkDoneIds(rows,'all','2',''),['a','b','c']);
+ assert.deepEqual(g.bulkDoneIds(rows,'active','all',''),[]);
+ assert.deepEqual(g.bulkDoneIds(rows,'done','2',''),[]);
+ const s={records:rows};assert.equal(g.markDone(s,['a','b']),2);
+ assert.deepEqual(rows.map(r=>r.status),['done','done','waiting','pending','done','ignored']);
+ assert.deepEqual(rows[0].taskIds,['task1']);
+ assert.equal(g.markDone(s,['a','b']),0);
+});
+test('bulk done includes low priority collapsed items without changing other priority',()=>{
+ const rows=[{id:'x',priority:4,status:'pending',subject:'x'},{id:'y',priority:3,status:'pending',subject:'y'}];
+ assert.deepEqual(g.bulkDoneIds(rows,'active','4',''),['x']);
+ assert.equal(g.markDone({records:rows},['x']),1);assert.equal(rows[1].status,'pending');
+});
