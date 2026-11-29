@@ -4,7 +4,7 @@ const fs=require('node:fs'),path=require('node:path');const {review}=require('./
 async function main(input){
  const zone=input.timeZone||Intl.DateTimeFormat().resolvedOptions().timeZone,now=input.now||new Date().toISOString();
  if(input.operation==='schedule')return {...schedule(now,zone,input.dailyKey),timeZone:zone};
- if(!['review','reviewSynthetic','manualPrepare','manualApply'].includes(input.operation))throw Error('worker_operation_rejected');
+ if(!['reviewSynthetic','manualPrepare','manualApply'].includes(input.operation))throw Error('worker_operation_rejected');
  const source=input.operation==='reviewSynthetic'?require('./synthetic-source').create():require('./native-source').connect(input.gmailExecutable||path.join(__dirname,'..','windows-sync','FocusGrowthGmailOAuth.exe'));
  const manual=input.operation==='manualPrepare'?{mode:'prepare'}:input.operation==='manualApply'?{mode:'apply',scan:input.scan,fingerprint:input.fingerprint,analysis:input.analysis}:null;
  try{const result=await review({source,manual,analyze:manual?undefined:createRunner({cwd:input.modelDirectory,executable:input.codexExecutable||'codex'}),previous:input.previous,workspace:input.workspace,now,timeZone:zone,trigger:input.trigger,requestId:input.requestId,answers:input.answers||{},gapRecoveryApproved:input.gapRecoveryApproved===true});if(input.operation==='manualPrepare'){result.request.outputSchema=require('./analysis.schema.json');result.request.instructions=fs.readFileSync(path.join(__dirname,'analysis-prompt.md'),'utf8');}return result;}finally{source.close?.();}
