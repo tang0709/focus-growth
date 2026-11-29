@@ -733,6 +733,7 @@ function beginActualMove(e,lane,block){
    toast('调整未保存：'+hm(start)+'–'+hm(end)+' → '+hm(lastStart)+'–'+hm(lastEnd)+'（当前 '+hm(clock.getHours()*60+clock.getMinutes())+'）：'+result.error);
    return
   }
+  if(!confirmActualMerge(result)){renderCenter();return}
   const error=validate(result.next);if(error){renderCenter();toast('未修改：'+error);return}
   try{window.FocusGrowthStorageGuard?.before()}catch{renderCenter();toast('本地数据已变化，请刷新再试');return}
   db=result.next;render();window.FocusGrowthNotifyTaskChange?.();
@@ -1028,6 +1029,7 @@ function actualEditFutureError(date,originalEnd,nextEnd,clock){
  }
  return null
 }
+function confirmActualMerge(result){return !result.merged||window.confirm('是否合并经过的同状态工作块？\n合并后：'+hm(result.start)+'–'+hm(result.end)+'（'+fmt(result.minutes)+'）\n确认：合并并保存；取消：保留原始记录。')}
 function editActualIntervalDraft(base,date,start,end,nextStart,nextEnd,clock,changeTaskId,changeState){
  if(![start,end,nextStart,nextEnd].every(Number.isInteger)||start<0||end>1440||start>=end||nextStart<0||nextEnd>1440||nextStart>=nextEnd)return {error:'起止时间无效'};
  const futureError=actualEditFutureError(date,end,nextEnd,clock);
@@ -1160,6 +1162,7 @@ function saveAssignment(d,a,b){
  const requestedTask=val('assignT')||null,requestedState=val('assignZ');
  const result=editActualIntervalDraft(db,d,a,b,start,end,new Date(),requestedTask,requestedState);
  if(result.error)return actualEditError(result.error);
+ if(!confirmActualMerge(result))return;
  const error=validate(result.next);if(error)return actualEditError('未保存：'+error);
  try{window.FocusGrowthStorageGuard?.before()}catch{return actualEditError('本地数据已被其他标签更新，不能覆盖；请先备份并刷新')}
  const prior=db;
