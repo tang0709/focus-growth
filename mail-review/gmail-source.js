@@ -21,7 +21,7 @@ function createGmailSource(){
    }
    throw Error('gmail_page_limit_no_commit');
   }
-  async function collect(checkpoint,now=new Date().toISOString()){
+  async function collect(checkpoint,now=new Date().toISOString(),{primaryOnly=false}={}){
    const nowMs=Date.parse(now);guard(Number.isFinite(nowMs),'invalid_now');
    guard(!checkpoint||(historyId(checkpoint.historyId)&&Number.isFinite(Date.parse(checkpoint.lastSuccess))),'invalid_checkpoint');
    const ids=new Set();
@@ -39,7 +39,7 @@ function createGmailSource(){
    const p=await get('/gmail/v1/users/me/profile',{});
    guard(historyId(p?.historyId),'invalid_profile_history_id');
    const from=checkpoint?Math.min(nowMs,Date.parse(checkpoint.lastSuccess))-86400000:nowMs-7*86400000;
-   await pages('/gmail/v1/users/me/messages',{q:'after:'+Math.floor(from/1000),includeSpamTrash:false,maxResults:500},r=>{for(const m of r.messages||[])add(m);});
+   await pages('/gmail/v1/users/me/messages',{q:'after:'+Math.floor(from/1000)+(primaryOnly?' in:inbox category:primary -category:promotions':''),includeSpamTrash:false,maxResults:500},r=>{for(const m of r.messages||[])add(m);});
    return {mode:checkpoint?'expired_cursor_recovery':'initial',candidateIds:[...ids],proposedHistoryId:p.historyId,requiresGapReview:Boolean(checkpoint)};
   }
   async function getMessage(messageId,format='metadata'){
@@ -50,7 +50,27 @@ function createGmailSource(){
    guard(safeId(messageId)&&typeof attachmentId==='string'&&/^[A-Za-z0-9_-]{1,4096}$/.test(attachmentId),'invalid_attachment_request');
    return get('/gmail/v1/users/me/messages/'+messageId+'/attachments/'+attachmentId,{});
   }
-  return Object.freeze({collect,getMessage,getAttachment});
+  // Exact Gmail Primary membership for history arrivals and reopened pending messages.
+  // Metadata only; never read a promotion body. Query is fixed, not user/model-controlled.
+  async function filterPrimary(ids){
+   const candidates=[];let oldest=Infinity;
+   for(const id of ids){
+    let m;try{m=await getMessage(id,'metadata');}catch(e){if(e?.status===404||e?.statusCode===404)continue;throw e;}
+    guard(m.id===id,'gmail_message_identity');
+    if(!primaryCandidate(m))continue;
+    const received=Number(m.internalDate);guard(Number.isFinite(received)&&received>0,'invalid_message_date');
+    oldest=Math.min(oldest,received);
+    const subject=(m.payload?.headers||[]).find(h=>h.name?.toLowerCase()==='subject')?.value||'';
+    const rank=/scholarship|stipend|fellowship|confirmation of candidature|research workshop|research training|doctoral training|mentoring program|hdr orientation|奖学金|博士培训|博士培养/i.test(subject)?0:1;
+    candidates.push({id,rank,received});
+   }
+   if(!candidates.length)return [];
+   const matching=new Set();
+   const wanted=new Set(candidates.map(m=>m.id));
+   await pages('/gmail/v1/users/me/messages',{q:'after:'+Math.max(0,Math.floor(oldest/1000)-1)+' in:inbox category:primary -category:promotions',includeSpamTrash:false,maxResults:500},r=>{for(const m of r.messages||[]){guard(safeId(m.id),'invalid_message_id');if(wanted.has(m.id))matching.add(m.id);}});
+   return candidates.filter(m=>matching.has(m.id)).sort((a,b)=>a.rank-b.rank||b.received-a.received).map(m=>m.id);
+  }
+  return Object.freeze({collect,getMessage,getAttachment,filterPrimary});
  }
  function classifyMessage(m){
   guard(m&&safeId(m.id)&&Array.isArray(m.labelIds),'invalid_message');
@@ -58,7 +78,8 @@ function createGmailSource(){
   if(m.labelIds.includes('SENT'))return 'sent_evidence';
   return 'received';
  }
- return Object.freeze({connect,classifyMessage});
+ function primaryCandidate(m){return classifyMessage(m)==='received'&&m.labelIds.includes('INBOX')&&!m.labelIds.includes('CATEGORY_PROMOTIONS');}
+ return Object.freeze({connect,classifyMessage,primaryCandidate});
 }
 const api=createGmailSource();if(typeof module==='object'&&module.exports)module.exports=api;else root.FocusGrowthGmailSource=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
