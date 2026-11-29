@@ -43,7 +43,14 @@ async function review({source,analyze,previous,workspace,now,timeZone,trigger='m
  }
  const confirmedDeadlines=Object.assign({},...Object.values(state.details).map(d=>d.confirmedDeadlines||{}));
  const context={nowUtc:now,timeZone,projects:workspace.projects.map(p=>({id:p.id,name:p.name,deadline:p.deadline})),tasks:workspace.tasks.map(t=>({id:t.id,name:t.name,projectId:t.projectId,done:t.done,deadlineUtc:confirmedDeadlines[t.id]||null})),feedback:state.feedback,answers};
- const items=messages.length?analysis(await analyze({messages,context}),messages.map(m=>m.messageId),workspace.tasks.map(t=>t.id),workspace.projects.map(p=>p.id)):[];
+ // Manual mode never calls a model. The browser receives only identifiers and bounded context.
+ if(manual){
+  const {nowUtc,...stableContext}=context;
+  const fingerprint=hash(JSON.stringify({scan,revision:state.summary.revision,messages,metadata:[...mailMetadata],stableContext}));
+  if(manual.mode==='prepare')return {requestId,scan:clone(scan),fingerprint,revision:state.summary.revision,request:{requestId,timeZone,context:{...context,pending:state.summary.records.filter(r=>['pending','processing','waiting'].includes(r.status)).map(r=>({messageId:r.messageId,status:r.status,priority:r.priority,taskIds:r.taskIds}))},messages:messages.map(({messageId,subject,sender,receivedAt,calendar,truncated})=>({messageId,threadId:mailMetadata.get(messageId).threadId,subject,sender,receivedAt,calendar,truncated})),batch:{start:scan.position,total:scan.ids.length,candidates:batch.length,eligible:messages.length}}};
+  guard(manual.fingerprint===fingerprint,'manual_request_stale');
+ }
+ const items=manual?analysis(manual.analysis,messages.map(m=>m.messageId),workspace.tasks.map(t=>t.id),workspace.projects.map(p=>p.id)):messages.length?analysis(await analyze({messages,context}),messages.map(m=>m.messageId),workspace.tasks.map(t=>t.id),workspace.projects.map(p=>p.id)):[];
  const byMessage=new Map(state.summary.records.map(r=>[r.messageId,r])),newTasks=[],newPlans=[],changes=[];
  const working=clone(workspace),eventVersions=new Map();for(const r of state.summary.records)if(r.event){const sequence=state.details[r.id]?.eventSequence||0,old=eventVersions.get(r.event.id);if(!old||sequence>=old.sequence)eventVersions.set(r.event.id,{event:r.event,sequence});}
  for(const item of items){const meta=mailMetadata.get(item.messageId),old=byMessage.get(item.messageId),msg=messages.find(m=>m.messageId===item.messageId);
@@ -73,7 +80,7 @@ async function review({source,analyze,previous,workspace,now,timeZone,trigger='m
  for(const r of byMessage.values()){const latest=r.event&&eventVersions.get(r.event.id);if(latest&&JSON.stringify(r.event)!==JSON.stringify(latest.event)){r.event=latest.event;const d=state.details[r.id];if(d){d.eventSequence=latest.sequence;d.needsReview=true;d.suggestions.push('同一会议有较新改期或取消信息，请核对原规划；不会自动移动或删除。');}}}
  const records=core.prune([...byMessage.values()],now);const kept=new Set(records.map(r=>r.id));for(const id of Object.keys(state.details))if(!kept.has(id))delete state.details[id];
  scan.position+=batch.length;const finished=scan.position===scan.ids.length;
- state.summary=core.snapshot({...state.summary,records,revision:state.summary.revision+1,runState:finished?'idle':'queued',lastSuccess:finished?now:state.summary.lastSuccess,nextRun:due.nextRun,timeZone});
+ state.summary=core.snapshot({...state.summary,records,revision:state.summary.revision+1,runState:manual||finished?'idle':'queued',lastSuccess:finished?now:state.summary.lastSuccess,nextRun:due.nextRun,timeZone});
  if(finished){state.checkpoint={historyId:scan.historyId,lastSuccess:scan.startedAt};if(scan.dailyKey)state.dailyKey=scan.dailyKey;state.scan=null;}
  // One durable envelope: the host must persist it and its task outbox atomically before acknowledging.
  return {skipped:false,requestId,state,additions:{tasks:newTasks,plans:newPlans},changedIds:changes};
