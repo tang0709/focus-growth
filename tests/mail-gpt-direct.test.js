@@ -103,3 +103,19 @@ test('period boundaries respect leap years, Monday weeks and local UTC offsets',
  const s={history:{entries:{aaaaaaaa:{firstAt:'2026-11-30T17:00:00.000Z',status:'done',priority:1,closedAt:'2026-12-01T00:00:00.000Z'}},outputs:{}}};
  assert.equal(g.historyStats(s,'month','2026-11-30','Asia/Shanghai').received,0);const d=g.historyStats(s,'day','2026-12-01','Asia/Shanghai');assert.equal(d.received,1);assert.equal(d.buckets[1].received,1);assert.equal(d.buckets[8].closed,1);assert.equal(d.medianHours,7);
 });
+
+test('incremental review uses ten minutes overlap and separates new and actual ranges',()=>{
+ const s=g.empty();s.lastSuccess='2026-11-29T18:04:19.000Z';
+ const r=g.request(ws(),s,'2026-11-29T18:41:00.000Z','Asia/Shanghai',ID);
+ assert.equal(r.windowStart,'2026-11-29T17:54:19.000Z');
+ assert.equal(r.windowEnd,'2026-11-29T18:41:00.000Z');
+ assert.deepEqual(g.reviewWindowInfo(s,r),{newStart:s.lastSuccess,bufferMinutes:10,initial:false,resuming:false});
+ assert.ok(r.query.includes('after:'+ (Date.parse(r.windowStart)/1000-1)));
+});
+test('existing unfinished review windows are not truncated by new overlap policy',()=>{
+ const s=g.empty();s.lastSuccess='2026-11-29T18:04:19.000Z';s.pendingWindow={start:'2026-11-27T18:04:19.000Z',end:'2026-11-29T18:41:00.000Z'};
+ const r=g.request(ws(),s,NOW,'Asia/Shanghai',ID);
+ assert.equal(r.windowStart,s.pendingWindow.start);assert.equal(r.windowEnd,s.pendingWindow.end);
+ assert.equal(g.reviewWindowInfo(s,r).bufferMinutes,2880);assert.equal(g.reviewWindowInfo(s,r).resuming,true);
+ const fresh=g.empty(),first=req(ws(),fresh);assert.equal(g.reviewWindowInfo(fresh,first).initial,true);assert.equal(g.reviewWindowInfo(fresh,first).bufferMinutes,0);
+});
