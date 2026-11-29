@@ -17,7 +17,7 @@ Compile 'FocusGrowth.GmailOAuthTool' 'FocusGrowthGmailOAuth.exe'
 Compile 'FocusGrowth.MailPreflightTool' 'MailPreflight.exe'
 Compile 'FocusGrowth.MailFirstReviewTool' 'MailFirstReview.exe'
 if($RunSyntheticTests -or $RunOfflineTests){
- $testList=@(@('MailNativeTests','mail-native'),@('MailRuntimeTests','mail-runtime'),@('MailCloudTests','mail-cloud'),@('PlanReconcileTests','plan-reconcile'),@('GmailOAuthTests','gmail-oauth'))
+ $testList=@(@('MailNativeTests','mail-native'),@('MailRuntimeTests','mail-runtime'),@('MailCloudTests','mail-cloud'),@('PlanReconcileTests','plan-reconcile'),@('OAuthTests','gmail-oauth'))
  if($RunSyntheticTests){$testList+=,@('MailE2ETests','mail-e2e')}
  foreach($test in $testList){
   Compile $test[0] ($test[0]+'.exe') 'exe' (Join-Path $repo ('tests\'+$test[1]+'.test.cs'))
