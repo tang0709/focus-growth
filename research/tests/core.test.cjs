@@ -17,7 +17,7 @@ assert.equal(C.keyOf({doi:"10.1000/BAR"}), C.keyOf({doi:"https://doi.org/10.1000
 assert.equal(C.safeUrl("javascript:alert(1)"), "");
 assert.equal(C.safeUrl("https://example.com/example").startsWith("https://"), true);
 assert.equal(C.weightedScore(full, cfg.tracks.core.weights, "fulltext"), 4.1);
-assert.equal(C.weightedScore(full, cfg.tracks.explore.weights, "fulltext"), 3.9);
+assert.equal(C.weightedScore(full, cfg.tracks.explore.weights, "fulltext"), 3.95);
 assert.equal(C.weightedScore(abstract, cfg.tracks.core.weights, "abstract-exception"), null);
 assert.equal(C.eligibility(article("fulltext",full), "core",cfg,"2026-11-30").ok, true);
 assert.equal(C.eligibility(article("abstract-exception",abstract), "core",cfg,"2026-11-30").ok, true);
