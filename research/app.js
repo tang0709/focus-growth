@@ -31,6 +31,16 @@
     try { localStorage.setItem(STORE, JSON.stringify(state)); return true; }
     catch (err) { ui.notice = "科研数据保存失败，可能是本地空间不足。请勿关闭页面，先复制待同步 JSON。"; return false; }
   }
+  function sameData(a, b) {
+    if (a === b) return true;
+    if (a === null || b === null || typeof a !== typeof b) return false;
+    if (typeof a !== "object") return false;
+    if (Array.isArray(a) !== Array.isArray(b)) return false;
+    var keysA = Object.keys(a).sort(), keysB = Object.keys(b).sort();
+    return keysA.length === keysB.length && keysA.every(function (key, i) {
+      return key === keysB[i] && sameData(a[key], b[key]);
+    });
+  }
   function markChanged(what) { if (what === "config") state.configDirty = true; else state.paperDirty = true; save(); }
   function banner(text) { ui.notice = text; render(); }
   function actionButton(action, label, extra) {
@@ -242,6 +252,16 @@
       if (archive.schemaVersion !== 1 || !Array.isArray(archive.papers) || config.schemaVersion !== 1 || !config.tracks)
         throw new Error("远程 JSON 版本或结构不合法");
       var current = C.clone(state.papers);
+      var localCandidateSnapshot = C.clone(state.candidates);
+      var remoteMap = new Map(archive.papers.map(function (p) { return [C.keyOf(p), p]; }));
+      var papersIdentical = current.every(function (p) {
+        var remote = remoteMap.get(C.keyOf(p));
+        return !!remote && sameData(p, C.normalizePaper(remote));
+      });
+      var candidateMap = new Map((archive.candidates || []).map(function (c) { return [c.id, c]; }));
+      var candidatesIdentical = localCandidateSnapshot.every(function (c) { return sameData(c, candidateMap.get(c.id)); });
+      if (state.paperDirty && papersIdentical && candidatesIdentical) state.paperDirty = false;
+      if (state.configDirty && sameData(state.config, config)) state.configDirty = false;
       state.papers = C.mergePapers(current, archive.papers);
       if (!state.configDirty && Number(config.version) >= Number(state.config.version)) state.config = config;
       var candidateIds = new Set(state.candidates.map(function (c) { return c.id; }));
@@ -343,7 +363,7 @@
     } else if (act === "parse-import") {
       try {
         var bundle = JSON.parse(document.getElementById("r-fallback-text").value);
-        var result = C.importBundle(bundle, state.papers);
+        var result = C.importBundle(bundle, state.papers, state.config);
         if (!result.ok) { alert("导入被拒绝：\n" + result.errors.slice(0, 10).join("\n")); return; }
         state.papers = result.papers;
         markChanged("paper");
