@@ -12,7 +12,7 @@ test('routine subscription downgraded exactly once and not auto-created',()=>{co
 test('partial coverage never advances cursor; next request skips reviewed IDs',()=>{const w=ws(),r=req(w),a=item();const out=g.stage(w,g.empty(),r,result(r,[a],{complete:false,candidateCount:2,unreadCount:1}),NOW);assert.equal(out.state.lastSuccess,null);assert.ok(req(out.workspace,out.state).knownMessageIds.includes(a.messageId));});
 test('bad coverage, duplicate IDs, stale request, unknown project or unrelated fields are rejected',()=>{const w=ws(),s=g.empty(),r=req(w,s),a=item();assert.throws(()=>g.stage(w,s,r,result(r,[a],{unreadCount:1}),NOW));assert.throws(()=>g.stage(w,s,r,result(r,[a,a]),NOW));assert.throws(()=>g.stage(w,{...s,revision:1},r,result(r,[a]),NOW));assert.throws(()=>g.stage(w,s,r,result(r,[{...a,tasks:[{...a.tasks[0],projectId:'unknown'}]}]),NOW));assert.throws(()=>g.stage(w,s,r,result(r,[{...a,rawBody:'unsafe'}]),NOW));});
 test('fixed meeting adds one plan, reports overlap, and preserves existing plan',()=>{const w=ws();w.tasks.push({id:'old',name:'Existing'});w.plans.push({id:'oldplan',taskId:'old',date:'2026-12-11',start:690,duration:60});const r=req(w),a={...item(),tasks:[],meeting:{title:'Synthetic workshop',startUtc:'2026-12-11T03:30:00.000Z',endUtc:'2026-12-11T05:30:00.000Z',timeZone:'Australia/Melbourne',status:'confirmed',autoSchedule:true}};const out=g.stage(w,g.empty(),r,result(r,[a]),NOW);assert.equal(out.addedPlans.length,1);assert.equal(out.addedPlans[0].start,690);assert.equal(out.addedPlans[0].duration,120);assert.deepEqual(out.workspace.plans[0],w.plans[0]);assert.ok(out.warnings.length);});
-test('new message in same thread does not duplicate a task or existing meeting',()=>{const w=ws(),r=req(w),a=item(),first=g.stage(w,g.empty(),r,result(r,[a]),NOW);const r2=req(first.workspace,first.state),b=item('aaaaaaaa00000002',a.threadId);b.receivedAt='2026-11-29T01:00:00.000Z';const next=g.stage(first.workspace,first.state,r2,result(r2,[b]),NOW);assert.equal(next.addedTasks.length,0);assert.equal(next.state.records.length,1);assert.equal(next.state.records[0].messageId,b.messageId);});
+test('new message in same thread does not duplicate a task or existing meeting',()=>{const w=ws(),r=req(w),a=item(),first=g.stage(w,g.empty(),r,result(r,[a]),NOW);const r2=req(first.workspace,first.state),b=item('aaaaaaaa00000002',a.threadId);b.receivedAt='2026-11-29T23:55:00.000Z';const next=g.stage(first.workspace,first.state,r2,result(r2,[b]),NOW);assert.equal(next.addedTasks.length,0);assert.equal(next.state.records.length,1);assert.equal(next.state.records[0].messageId,b.messageId);});
 test('manual feedback retained; low records expire after seven days without deleting tasks',()=>{const w=ws(),r=req(w),a={...item(),baselinePriority:4,tasks:[],status:'ignored'};const first=g.stage(w,g.empty(),r,result(r,[a]),NOW);first.state.feedback[a.threadId]={priority:3};const later=g.state(first.state,'2026-12-08T00:00:00.000Z');assert.equal(later.records.length,0);assert.ok(later.feedback[a.threadId]);assert.ok(later.seen[a.messageId]);});
 
 test('partial scan retains the exact window across days',()=>{const w=ws(),r=req(w),a=item();const out=g.stage(w,g.empty(),r,result(r,[a],{complete:false,candidateCount:2,unreadCount:1}),NOW);const later=g.request(out.workspace,out.state,'2026-12-03T00:00:00.000Z','Asia/Shanghai',ID);assert.equal(later.windowStart,r.windowStart);assert.equal(later.windowEnd,r.windowEnd);assert.ok(later.knownMessageIds.includes(a.messageId));});
@@ -102,4 +102,20 @@ test('period boundaries respect leap years, Monday weeks and local UTC offsets',
  assert.deepEqual(g.historyRange('month','2028-02-12'),{start:'2028-02-01',end:'2028-02-29'});assert.deepEqual(g.historyRange('week','2026-11-30'),{start:'2026-11-30',end:'2026-12-06'});
  const s={history:{entries:{aaaaaaaa:{firstAt:'2026-11-30T17:00:00.000Z',status:'done',priority:1,closedAt:'2026-12-01T00:00:00.000Z'}},outputs:{}}};
  assert.equal(g.historyStats(s,'month','2026-11-30','Asia/Shanghai').received,0);const d=g.historyStats(s,'day','2026-12-01','Asia/Shanghai');assert.equal(d.received,1);assert.equal(d.buckets[1].received,1);assert.equal(d.buckets[8].closed,1);assert.equal(d.medianHours,7);
+});
+
+test('incremental review uses ten minutes overlap and separates new and actual ranges',()=>{
+ const s=g.empty();s.lastSuccess='2026-11-29T18:04:19.000Z';
+ const r=g.request(ws(),s,'2026-11-29T18:41:00.000Z','Asia/Shanghai',ID);
+ assert.equal(r.windowStart,'2026-11-29T17:54:19.000Z');
+ assert.equal(r.windowEnd,'2026-11-29T18:41:00.000Z');
+ assert.deepEqual(g.reviewWindowInfo(s,r),{newStart:s.lastSuccess,bufferMinutes:10,initial:false,resuming:false});
+ assert.ok(r.query.includes('after:'+ (Date.parse(r.windowStart)/1000-1)));
+});
+test('existing unfinished review windows are not truncated by new overlap policy',()=>{
+ const s=g.empty();s.lastSuccess='2026-11-29T18:04:19.000Z';s.pendingWindow={start:'2026-11-27T18:04:19.000Z',end:'2026-11-29T18:41:00.000Z'};
+ const r=g.request(ws(),s,NOW,'Asia/Shanghai',ID);
+ assert.equal(r.windowStart,s.pendingWindow.start);assert.equal(r.windowEnd,s.pendingWindow.end);
+ assert.equal(g.reviewWindowInfo(s,r).bufferMinutes,2880);assert.equal(g.reviewWindowInfo(s,r).resuming,true);
+ const fresh=g.empty(),first=req(ws(),fresh);assert.equal(g.reviewWindowInfo(fresh,first).initial,true);assert.equal(g.reviewWindowInfo(fresh,first).bufferMinutes,0);
 });

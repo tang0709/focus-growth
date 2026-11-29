@@ -4,7 +4,7 @@
  if(typeof module==='object'&&module.exports)module.exports=api;else{root.FocusGrowthDirectMail=api;api.mount(root);}
 })(typeof globalThis!=='undefined'?globalThis:this,function(core){
  'use strict';
- const DAY=86400000, MAX=150, STATES=['pending','processing','waiting','done','ignored'];
+ const DAY=86400000, REVIEW_OVERLAP=10*60*1000, MAX=150, STATES=['pending','processing','waiting','done','ignored'];
  const copy=x=>JSON.parse(JSON.stringify(x));
  function need(ok,msg){if(!ok)throw Error(msg);}
  function obj(x){return x!==null&&typeof x==='object'&&!Array.isArray(x);}
@@ -139,11 +139,16 @@
   for(const [id,t] of Object.entries(s.seen))if(!active.has(id)&&Date.parse(t)<Date.parse(now)-45*DAY)delete s.seen[id];
   return s;
  }
+ function reviewWindowInfo(s,r){
+  const from=Date.parse(r.windowStart),to=Date.parse(r.windowEnd),last=s.lastSuccess?Date.parse(s.lastSuccess):null;
+  const newStart=last===null?from:Math.max(from,Math.min(to,last));
+  return {newStart:new Date(newStart).toISOString(),bufferMinutes:(newStart-from)/60000,initial:last===null,resuming:!!s.pendingWindow};
+ }
  function request(workspace,s,now,localZone,id,days=7){
   now=iso(now);zone(localZone);need(typeof id==='string'&&/^[a-f0-9-]{36}$/i.test(id),'请求编号无效');
   const stop=Math.floor(Date.parse(now)/1000)*1000;
   const last=s.lastSuccess?Date.parse(s.lastSuccess):null;
-  const start=Math.max(0,Math.min(stop,last===null?stop-days*DAY:last-2*DAY));
+  const start=Math.max(0,Math.min(stop,last===null?stop-days*DAY:last-REVIEW_OVERLAP));
   const from=s.pendingWindow?.start||new Date(start).toISOString(),to=s.pendingWindow?.end||new Date(stop).toISOString();
   const pending=s.records.filter(r=>!['ignored','done'].includes(r.status));
   return {requestId:id,revision:s.revision,windowStart:from,windowEnd:to,timeZone:localZone,
@@ -299,7 +304,7 @@
    const sorted=[...s.records].sort((a,b)=>a.priority-b.priority||b.receivedAt.localeCompare(a.receivedAt)),important=sorted.filter(r=>r.priority<=2&&active(r));
    make(home,'p','待处理重要邮件 '+important.length,'muted');important.slice(0,3).forEach(r=>card(home,r,true));if(!important.length)make(home,'p','没有待处理的重要记录。','muted');
    if(settingsOpen){const box=make(panel,'div',null,'notice');make(box,'p','范围：Gmail 主要收件箱；推广排除；奖学金、博士培养和实际学术事项优先；普通订阅降一级；普通操作确认邮件降两级，不自动创建核查任务；明确异常安全事件不降级。额外偏好可以直接编辑，无需升级程序。');const edit=make(box,'textarea');edit.rows=4;edit.maxLength=2000;edit.value=s.preference;button(box,'保存额外偏好',()=>change(t=>{t.preference=edit.value.trim();}));button(box,'读取旧版已有摘要（可选）',legacyImport);make(box,'p','邮件摘要、ID、反馈和草稿保留在此浏览器的工作台数据中，不上传公开仓库；新增任务和排程走原私有同步。浏览器数据不是独立加密库，清除站点数据前请导出工作台备份。旧本机邮件数据不会被删除。','muted');}
-   if(req){const box=make(panel,'div',null,'notice');make(box,'p','审核范围：'+date(req.windowStart)+' 至 '+date(req.windowEnd)+' · 已知邮件 '+req.knownMessageIds.length+' 封');const ta=make(box,'textarea');ta.readOnly=true;ta.rows=4;ta.value=prompt(req);button(box,'复制审核请求',()=>clip(ta));const link=make(box,'a',' 打开 ChatGPT');link.href='https://chatgpt.com/';link.target='_blank';link.rel='noopener noreferrer';const input=make(box,'textarea');input.rows=7;input.placeholder='粘贴 ChatGPT 返回的完整 JSON';input.value=resultText;input.oninput=()=>{resultText=input.value;if(preview){preview=null;notice='结果已修改，请重新预览。';}};button(box,'预览导入',inspect,'primary small');if(preview){make(box,'p','已审核 '+preview.reviewed+' 封 · 新增任务 '+preview.addedTasks.length+' · 新增排程 '+preview.addedPlans.length+(preview.coverage.complete?' · 完整':' · 未完成，保留审核时间'));for(const t of preview.addedTasks)make(box,'p','任务：'+t.name);for(const p of preview.addedPlans)make(box,'p','排程：'+p.date+' '+String(Math.floor(p.start/60)).padStart(2,'0')+':'+String(p.start%60).padStart(2,'0')+' · '+p.duration+' 分钟');for(const x of preview.warnings)make(box,'p',x,'fg-mail-conflict');button(box,'确认导入并生成任务',apply,'primary small');}}
+   if(req){const box=make(panel,'div',null,'notice');const range=reviewWindowInfo(s,req);if(range.resuming)make(box,'p','继续上次未完成的审核批次，保留原检索窗口。','muted');make(box,'p',(range.initial?'首次审核范围：':'新增审核范围：')+date(range.newStart)+' 至 '+date(req.windowEnd));make(box,'p','实际检索范围：'+date(req.windowStart)+' 至 '+date(req.windowEnd)+(range.bufferMinutes>0?'（含 '+Math.round(range.bufferMinutes*100)/100+' 分钟防遗漏缓冲）':'')+' · 已知邮件 '+req.knownMessageIds.length+' 封（自动排除）','muted');const ta=make(box,'textarea');ta.readOnly=true;ta.rows=4;ta.value=prompt(req);button(box,'复制审核请求',()=>clip(ta));const link=make(box,'a',' 打开 ChatGPT');link.href='https://chatgpt.com/';link.target='_blank';link.rel='noopener noreferrer';const input=make(box,'textarea');input.rows=7;input.placeholder='粘贴 ChatGPT 返回的完整 JSON';input.value=resultText;input.oninput=()=>{resultText=input.value;if(preview){preview=null;notice='结果已修改，请重新预览。';}};button(box,'预览导入',inspect,'primary small');if(preview){make(box,'p','已审核 '+preview.reviewed+' 封 · 新增任务 '+preview.addedTasks.length+' · 新增排程 '+preview.addedPlans.length+(preview.coverage.complete?' · 完整':' · 未完成，保留审核时间'));for(const t of preview.addedTasks)make(box,'p','任务：'+t.name);for(const p of preview.addedPlans)make(box,'p','排程：'+p.date+' '+String(Math.floor(p.start/60)).padStart(2,'0')+':'+String(p.start%60).padStart(2,'0')+' · '+p.duration+' 分钟');for(const x of preview.warnings)make(box,'p',x,'fg-mail-conflict');button(box,'确认导入并生成任务',apply,'primary small');}}
    const row=make(panel,'div',null,'headrow');const input=make(row,'input');input.placeholder='搜索邮件';input.value=search;const statuses=make(row,'select');for(const [k,v] of [['active','待处理及处理中'],['all','全部'],['done','已处理'],['ignored','已忽略']]){const o=make(statuses,'option',v);o.value=k;o.selected=k===filter;}const levels=make(row,'select');for(const k of ['all','0','1','2','3','4']){const o=make(levels,'option',k==='all'?'所有重要性':'P'+k);o.value=k;o.selected=k===level;}
    const bulk=button(row,'',()=>{
     try{
@@ -344,5 +349,5 @@
   if(db.mailGptDirect&&!db.mailGptDirect.history){try{const migrated=get();persist(db,migrated);}catch(e){notice='历史统计尚未保存：'+e.message;}}
   draw();
  }
- return Object.freeze({empty,state,request,stage,migrateLegacy,prompt,mount,historyRange,historyStats,syncHistory,mailMetrics,visibleMail,bulkDoneIds,markDone,undoableDone,undoDone,setMailStatus});
+ return Object.freeze({empty,state,request,stage,migrateLegacy,prompt,mount,reviewWindowInfo,historyRange,historyStats,syncHistory,mailMetrics,visibleMail,bulkDoneIds,markDone,undoableDone,undoDone,setMailStatus});
 });
