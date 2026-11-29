@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$OutputDirectory,[switch]$RunSyntheticTests)
+param([Parameter(Mandatory=$true)][string]$OutputDirectory,[switch]$RunSyntheticTests,[switch]$RunOfflineTests)
 $ErrorActionPreference='Stop'
 $repo=Split-Path $PSScriptRoot -Parent
 $destination=[IO.Path]::GetFullPath($OutputDirectory)
@@ -16,8 +16,10 @@ Compile 'FocusGrowth.ContinuousProgram' 'FocusGrowthSyncV04.exe' 'winexe'
 Compile 'FocusGrowth.GmailOAuthTool' 'FocusGrowthGmailOAuth.exe'
 Compile 'FocusGrowth.MailPreflightTool' 'MailPreflight.exe'
 Compile 'FocusGrowth.MailFirstReviewTool' 'MailFirstReview.exe'
-if($RunSyntheticTests){
- foreach($test in @(@('MailNativeTests','mail-native'),@('MailRuntimeTests','mail-runtime'),@('MailCloudTests','mail-cloud'),@('PlanReconcileTests','plan-reconcile'),@('MailE2ETests','mail-e2e'))){
+if($RunSyntheticTests -or $RunOfflineTests){
+ $testList=@(@('MailNativeTests','mail-native'),@('MailRuntimeTests','mail-runtime'),@('MailCloudTests','mail-cloud'),@('PlanReconcileTests','plan-reconcile'),@('GmailOAuthTests','gmail-oauth'))
+ if($RunSyntheticTests){$testList+=,@('MailE2ETests','mail-e2e')}
+ foreach($test in $testList){
   Compile $test[0] ($test[0]+'.exe') 'exe' (Join-Path $repo ('tests\'+$test[1]+'.test.cs'))
   $data=Join-Path $destination ('test-'+$test[1]+'-'+[Guid]::NewGuid().ToString('N'))
   & (Join-Path $destination ($test[0]+'.exe')) $data $repo
