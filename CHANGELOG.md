@@ -1,3 +1,9 @@
+## 2026-11-29 · Undo during monitoring and November 24 recovery
+
+- Undo/redo now applies activity row deltas and task field changes while preserving unrelated passive activity, current timers and audit history. Conflicting edits remain blocked without clearing the stack. Incoming sync no longer clears all committed undo entries.
+- Added a date-specific November 24 recovery control. It previews missing intervals from available local backups or adjustment/deletion history and known retrospective plans, requires confirmation and a local backup, and never overwrites overlapping intervals. Estimated rows retain estimate labels.
+- Main inline JavaScript syntax checked and four isolated activity-delta cases passed; full browser, native sync and actual local data restoration remain unverified.
+
 ## 2026-11-29 · Confirm actual timeline merge
 
 - Require explicit confirmation before committing same-state interval merges, both when dragging an edge and when editing times in the record dialog. Cancel leaves original records unchanged; ordinary edits do not prompt. Source readback verified; live browser interaction not yet verified.
