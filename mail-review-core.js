@@ -15,7 +15,7 @@ function createMailCore(){
   const o={id:id(r.id),messageId:id(r.messageId),subject:str(r.subject,240),sender:str(r.sender,200,true),summary:str(r.summary,500,true),receivedAt:time(r.receivedAt),priority:priority(r.priority),status:r.status,taskIds:[],event:null};
   if(!STATES.includes(o.status))fail();
   if(!Array.isArray(r.taskIds)||r.taskIds.length>50)fail();o.taskIds=[...new Set(r.taskIds.map(id))];
-  if(r.event!=null){const e=r.event;const start=time(e.startUtc),end=time(e.endUtc);if(Date.parse(end)<=Date.parse(start)||(Date.parse(end)-Date.parse(start))>7*86400000||!['confirmed','cancelled','tentative'].includes(e.status))fail();o.event={id:id(e.id),startUtc:start,endUtc:end,timeZone:tz(e.timeZone),status:e.status};}
+  if(r.event!=null){const e=r.event;const start=time(e.startUtc),end=time(e.endUtc);if(Date.parse(end)<=Date.parse(start)||(Date.parse(end)-Date.parse(start))>7*86400000||!['confirmed','cancelled','tentative'].includes(e.status))fail();o.event={id:id(e.id),startUtc:start,endUtc:end,timeZone:tz(e.timeZone),status:e.status,autoSchedule:e.autoSchedule===true};}
   return o;
  }
  function snapshot(s){if(!s||s.version!==1||!Array.isArray(s.records)||s.records.length>5000||!['idle','queued','running','failed','offline'].includes(s.runState))fail();const records=s.records.map(record);if(new Set(records.map(r=>r.id)).size!==records.length)fail();return {version:1,records,runState:s.runState,lastSuccess:s.lastSuccess==null?null:time(s.lastSuccess),nextRun:s.nextRun==null?null:time(s.nextRun),timeZone:tz(s.timeZone),revision:Number.isSafeInteger(s.revision)&&s.revision>=0?s.revision:fail()};}
@@ -30,8 +30,24 @@ function createMailCore(){
   const conflictIds=plans.filter(p=>p.id!==planId&&p.date===a.date&&a.start<p.start+p.duration&&a.start+duration>p.start).map(p=>p.id);
   return {requiresReview:false,eventId:e.id,task:{id:taskId,name:r.subject,estimate:duration,projectId:null,parentId:null,date:a.date,goal:'normal',category:'邮件会议',priority:'',done:false,actual:null},plan:{id:planId,taskId,date:a.date,start:a.start,duration},conflictIds};
  }
+ // Non-mutating proposal. The native service must validate and apply atomically against its latest authorized state.
+ function planPatch(r,zone,workspace,now){
+  const safe=record(r);time(now);if(!workspace||!Array.isArray(workspace.tasks)||!Array.isArray(workspace.plans))fail();
+  const e=safe.event;if(!e)return {kind:'skip',reason:'no_event'};
+  const planId='mail-plan-'+e.id,taskId='mail-task-'+e.id;
+  const oldPlan=workspace.plans.find(p=>p.id===planId),oldTask=workspace.tasks.find(t=>t.id===taskId);
+  if(e.status!=='confirmed')return {kind:oldPlan||oldTask?'review':'skip',reason:'event_'+e.status,eventId:e.id};
+  if(Date.parse(e.endUtc)<=Date.parse(now))return {kind:'skip',reason:'past_event',eventId:e.id};
+  if(safe.priority>2||['done','ignored'].includes(safe.status)||r.event.autoSchedule!==true)return {kind:'skip',reason:'not_auto_schedule_eligible',eventId:e.id};
+  const p=eventPreview(safe,zone,workspace.plans);if(p.requiresReview)return {kind:'review',reason:p.reason,eventId:e.id};
+  if(oldPlan||oldTask){
+   if(oldPlan&&oldTask&&['taskId','date','start','duration'].every(k=>oldPlan[k]===p.plan[k]))return {kind:'unchanged',eventId:e.id,conflictIds:p.conflictIds};
+   return {kind:'review',reason:'reschedule_or_existing_edit',eventId:e.id,preview:p};
+  }
+  return {kind:'add',eventId:e.id,upsert:{tasks:[p.task],plans:[p.plan]},conflictIds:p.conflictIds};
+ }
  function isProtected(r){return ['pending','processing','waiting'].includes(r.status)&&r.priority<=1;}
- return Object.freeze({record,snapshot,prune,gmailLink,eventPreview,isProtected,STATES:Object.freeze(STATES)});
+ return Object.freeze({record,snapshot,prune,gmailLink,eventPreview,planPatch,isProtected,STATES:Object.freeze(STATES)});
 }
 const core=createMailCore(); if(typeof module==='object'&&module.exports)module.exports=core;else root.FocusGrowthMailCore=core;
 })(typeof globalThis!=='undefined'?globalThis:this);
