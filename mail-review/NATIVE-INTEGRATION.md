@@ -1,3 +1,7 @@
+## 最新实现
+
+原生流水线和合成验收已实现，参阅 LOCAL-RUNBOOK.md 与 HANDOFF.md 顶部；以下是早期阶段记录。真实邮箱首读、生产部署仍未进行。新增 MailRuntime/MailEnvelope/MailTaskSink/MailCloud/MailGrant/MailPreflight 与受限一次性 MailFirstReview 工具；禁止通过原有任务授权自动扩大邮件范围。
+
 # Native integration progress — stage 2
 
 The original core, Gmail collector and20 tests are unchanged. This stage adds MailReviewService and the three fixed /v1/mail routes behind existing authentication, trusted-device checks and a separate native mail-feature scope. Production remains fail-closed; no mail consent issuer or real provider has been enabled.

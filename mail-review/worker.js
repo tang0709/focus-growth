@@ -1,0 +1,12 @@
+'use strict';
+// Stdin/stdout are private inherited pipes owned by the trusted native companion.
+const fs=require('node:fs'),path=require('node:path');const {review}=require('./pipeline'),{schedule}=require('./scheduler');const {createRunner}=require('./codex-runner');
+async function main(input){
+ const zone=input.timeZone||Intl.DateTimeFormat().resolvedOptions().timeZone,now=input.now||new Date().toISOString();
+ if(input.operation==='schedule')return {...schedule(now,zone,input.dailyKey),timeZone:zone};
+ if(!['review','reviewSynthetic'].includes(input.operation))throw Error('worker_operation_rejected');
+ const source=input.operation==='reviewSynthetic'?require('./synthetic-source').create():require('./native-source').connect(input.gmailExecutable||path.join(__dirname,'..','windows-sync','FocusGrowthGmailOAuth.exe'));
+ try{return await review({source,analyze:createRunner({cwd:input.modelDirectory,executable:input.codexExecutable||'codex'}),previous:input.previous,workspace:input.workspace,now,timeZone:zone,trigger:input.trigger,requestId:input.requestId,answers:input.answers||{},gapRecoveryApproved:input.gapRecoveryApproved===true});}finally{source.close?.();}
+}
+if(require.main===module){let input='',length=0;const decoder=new (require('node:string_decoder').StringDecoder)('utf8');process.stdin.on('data',chunk=>{length+=chunk.length;if(length>1500000)process.exit(3);input+=decoder.write(chunk);});process.stdin.on('end',async()=>{input+=decoder.end();try{process.stdout.write(JSON.stringify({ok:true,result:await main(JSON.parse(input))}));}catch(e){const code=/^[a-z][a-z0-9_]{1,100}$/.test(e.message)?e.message:'review_failed';process.stdout.write(JSON.stringify({ok:false,error:code}));process.exitCode=2;}});}
+module.exports={main};
