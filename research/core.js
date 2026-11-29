@@ -75,7 +75,7 @@
     return Math.round((sum + Number.EPSILON) * 100) / 100;
   }
   function qualityValid(quality, config, atDate) {
-    if (!quality || quality.verified !== true || !dateOnly(quality.verifiedAt) || !quality.source || !quality.dataYear) return false;
+    if (!quality || quality.verified !== true || !dateOnly(quality.verifiedAt) || !safeUrl(quality.source) || !quality.dataYear) return false;
     var months = (config && config.journalVerificationMonths) || 12;
     var ref = new Date((atDate || localDate()) + "T12:00:00Z");
     var checked = new Date(quality.verifiedAt + "T12:00:00Z");
@@ -110,7 +110,7 @@
       scores.evidence >= cfg.tracks[track].minEvidence,
       reason: overall === null ? "四维评分不完整" : "全文评价", overall: overall };
   }
-  function validatePaper(paper) {
+  function validatePaper(paper, config) {
     var errors = [];
     if (!paper || typeof paper !== "object" || Array.isArray(paper)) return ["论文必须是对象"];
     var key = keyOf(paper);
@@ -129,6 +129,16 @@
       if (entry.level === "abstract-exception" && scores.evidence != null) errors.push("摘要级论文不得填写证据质量分");
     });
     if (paper.status && PAPER_STATUSES.indexOf(paper.status) < 0) errors.push("阅读状态不合法");
+    if (paper.events !== undefined && !Array.isArray(paper.events)) errors.push("推荐事件须为数组");
+    if (Array.isArray(paper.events)) paper.events.forEach(function (event) {
+      if (!event || typeof event.id !== "string" || !event.id ||
+          !dateOnly(String(event.date || "").slice(0, 10)) ||
+          !["core", "explore"].includes(event.track) || !Number.isInteger(event.configVersion)) {
+        errors.push("推荐事件缺少合法ID、日期、类别或配置版本"); return;
+      }
+      var check = eligibility(paper, event.track, config || DEFAULT_CONFIG, String(event.date).slice(0, 10));
+      if (!check.ok) errors.push("不合格论文不能作为正式推荐事件归档：" + check.reason);
+    });
     return errors;
   }
   function normalizePaper(paper) {
@@ -162,7 +172,7 @@
     });
     return Array.from(records.values());
   }
-  function importBundle(bundle, current) {
+  function importBundle(bundle, current, config) {
     if (!bundle || bundle.schemaVersion !== VERSION || !Array.isArray(bundle.papers) || bundle.papers.length > 200) {
       return { ok: false, errors: ["要求 schemaVersion=1 且 papers 为最多200项的数组"] };
     }
@@ -170,8 +180,18 @@
     bundle.papers.forEach(function (p, i) {
       var key = keyOf(p);
       if (keys.has(key)) errors.push("第" + (i + 1) + "篇与本批其他论文重复"); else keys.add(key);
-      validatePaper(p).forEach(function (error) { errors.push("第" + (i + 1) + "篇：" + error); });
+      validatePaper(p, config).forEach(function (error) { errors.push("第" + (i + 1) + "篇：" + error); });
     });
+    var batchExceptions = new Map();
+    bundle.papers.forEach(function (p) {
+      (p.events || []).forEach(function (event) {
+        var evaluation = p.evaluations && p.evaluations[event.track];
+        if (!event.batchId || !evaluation || evaluation.level !== "abstract-exception") return;
+        batchExceptions.set(event.batchId, (batchExceptions.get(event.batchId) || 0) + 1);
+      });
+    });
+    if (Array.from(batchExceptions.values()).some(function (count) { return count > (config || DEFAULT_CONFIG).specialAbstract.perBatch; }))
+      errors.push("同一推荐批次摘要级例外超过限制");
     if (errors.length) return { ok: false, errors: errors };
     return { ok: true, papers: mergePapers(current || [], bundle.papers.map(normalizePaper)), importedCount: bundle.papers.length };
   }
