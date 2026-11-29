@@ -40,3 +40,26 @@ test('bulk done includes low priority collapsed items without changing other pri
  assert.deepEqual(g.bulkDoneIds(rows,'active','4',''),['x']);
  assert.equal(g.markDone({records:rows},['x']),1);assert.equal(rows[1].status,'pending');
 });
+
+test('quick completion undo restores exact prior statuses, not task or priority changes',()=>{
+ const s={records:[{id:'a',messageId:'aaaaaaaa',priority:2,status:'pending',taskIds:['t']},{id:'b',messageId:'bbbbbbbb',priority:2,status:'processing'},{id:'c',messageId:'cccccccc',priority:2,status:'waiting'},{id:'d',messageId:'dddddddd',priority:1,status:'pending'}]};
+ assert.equal(g.markDone(s,['a','b','c']),3);
+ s.records[0].priority=3;
+ const restored=JSON.parse(JSON.stringify(s));
+ assert.equal(g.undoableDone(restored).length,3);
+ assert.equal(g.undoDone(restored),3);
+ assert.deepEqual(restored.records.map(r=>r.status),['pending','processing','waiting','pending']);
+ assert.equal(restored.records[0].priority,3);assert.deepEqual(restored.records[0].taskIds,['t']);assert.equal(g.undoDone(restored),0);
+});
+test('undo ignores updated message identity and explicit subsequent status edits',()=>{
+ const s={records:[{id:'a',messageId:'aaaaaaaa',status:'pending'},{id:'b',messageId:'bbbbbbbb',status:'waiting'},{id:'c',messageId:'cccccccc',status:'processing'}]};
+ g.markDone(s,['a','b','c']);s.records[0].messageId='dddddddd';
+ g.setMailStatus(s,'b','pending');g.setMailStatus(s,'b','done');
+ assert.equal(g.undoableDone(s).length,1);assert.equal(g.undoDone(s),1);
+ assert.deepEqual(s.records.map(r=>r.status),['done','done','processing']);
+});
+test('completion undo survives persisted mail state validation and restores only latest operation',()=>{
+ const w=ws(),r=req(w),a=item(),b=item('bbbbbbbb00000001');const s=g.stage(w,g.empty(),r,result(r,[a,b]),NOW).state;
+ g.markDone(s,[s.records[0].id]);g.markDone(s,[s.records[1].id]);
+ const saved=g.state(JSON.parse(JSON.stringify(s)),NOW);assert.equal(g.undoableDone(saved).length,1);assert.equal(g.undoDone(saved),1);assert.deepEqual(saved.records.map(x=>x.status),['done','pending']);
+});
