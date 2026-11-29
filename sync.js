@@ -61,7 +61,7 @@
  }
  function show(){const badge=document.getElementById('fg-sync-status');if(badge)badge.textContent=`V0.4 ${TEST?'虚拟同步':'正式同步'} · ${status}`;const info=document.getElementById('fg-sync-info');if(info)info.textContent=`${status}${error?' · '+error:''}\n最近成功：${last||'尚无'}${conflicts.length?'\n冲突字段：'+conflicts.join('、'):''}${window.FocusGrowthDeviceSession?.info()?'\n'+FocusGrowthDeviceSession.warning():''}`;}
  async function rawRequest(path,body) {
-  const controller=new AbortController(), timeout=setTimeout(()=>controller.abort(),70000);
+  const controller=new AbortController(), timeout=setTimeout(()=>controller.abort(),path.startsWith('/v1/mail/manual-')?300000:70000);
   try {const response=await fetch(API+path,{method:body===undefined?'GET':'POST',headers:{'X-FG-Client':'1',...(body===undefined?{}:{'Content-Type':'application/json'}),...(session?{Authorization:'Bearer '+session}:{})},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:controller.signal,cache:'no-store',credentials:'omit',redirect:'error'});
    let result;try{result=await response.json();}catch{throw Error('invalid_service_response');}
    if(!response.ok){if(response.status===401){session='';enabled=false;status='等待授权';}throw Error(result.error||'service_error');}return result;
@@ -223,6 +223,9 @@ window.FocusGrowthNotifyTaskChange=dirty;
   if(TEST&&new URLSearchParams(location.search).get('mailSynthetic')!=='1')throw Error('mail_unavailable_in_legacy_synthetic_service');
   if(!session||stale||metaCorrupt||persistenceFailed)throw Error('mail_session_unavailable');
   if(action==='state'&&body===undefined)return request('/v1/mail/state');
+  if(action==='manualPrepare'&&body&&Object.keys(body).length===0)return request('/v1/mail/manual-prepare',{});
+  if(action==='manualRetry'&&body&&Object.keys(body).length===0)return request('/v1/mail/manual-retry',{});
+  if(action==='manualApply'&&body&&Object.keys(body).length===2&&/^[a-f0-9-]{36}$/.test(body.requestId)&&body.analysis&&typeof body.analysis==='object'&&!Array.isArray(body.analysis)&&JSON.stringify(body).length<=500000)return request('/v1/mail/manual-apply',{requestId:body.requestId,analysis:body.analysis});
   if(action==='settings'&&body&&Object.keys(body).length===2&&typeof body.timeZone==='string'&&body.timeZone.length<=80&&typeof body.paused==='boolean')return request('/v1/mail/settings',{timeZone:body.timeZone,paused:body.paused});
   if(action==='recoverGap'&&body&&Object.keys(body).length===2&&Number.isSafeInteger(body.revision)&&body.acknowledge===true)return request('/v1/mail/recover-gap',{revision:body.revision,acknowledge:true});
   if(action==='link'&&body&&Object.keys(body).length===4&&/^[A-Za-z0-9_-]{1,100}$/.test(body.recordId)&&/^[A-Za-z0-9_-]{1,120}$/.test(body.taskId)&&Number.isSafeInteger(body.revision)&&Number.isSafeInteger(body.proposalIndex))return request('/v1/mail/link',{recordId:body.recordId,revision:body.revision,proposalIndex:body.proposalIndex,taskId:body.taskId});
