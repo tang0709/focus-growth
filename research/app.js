@@ -45,7 +45,7 @@
   }
   function qualityText(q) {
     if (!q || !q.verified) return "期刊质量未核实";
-    var part = q.type === "conference" ? ("会议 " + (q.tier || "顶级会议")) :
+    var part = q.type === "conference" ? ("会议 " + esc(q.tier || "顶级会议")) :
       ["期刊", q.casZone ? "中科院" + q.casZone + "区" : "", typeof q.jif === "number" ? "JIF " + q.jif : ""].filter(Boolean).join(" · ");
     return part + "（" + esc(q.dataYear || "?") + "，核验 " + esc(q.verifiedAt || "?") + "）";
   }
@@ -75,7 +75,7 @@
       '<div class="r-paper-header"><div><small>' + (track === "core" ? "核心研究" : "跨学科探索") +
       ' · ' + esc(shortDate(p.firstOnlineDate)) + '</small><h3>' + esc(p.storyTitle || p.title) + '</h3>' +
       '<p class="r-muted">' + esc(p.title) + '</p></div><span class="r-kind">' +
-      (evidence === "abstract-exception" ? "摘要级例外" : "全文评估") + '</span></div>' +
+      (!C.qualityValid(p.quality, state.config) ? "待核实" : evidence === "abstract-exception" ? "摘要级例外" : "全文评估") + '</span></div>' +
       '<p class="r-meta">' + esc(Array.isArray(p.authors) ? p.authors.join(", ") : p.authors || "作者待核实") +
       ' · ' + esc(p.venue || "刊物待核实") + ' · ' + qualityText(p.quality) + '</p>' +
       scoreText(p, track) +
@@ -111,7 +111,7 @@
       if (ui.track !== "all" && !(p.evaluations && p.evaluations[ui.track])) return false;
       if (ui.query) {
         var text = [p.title, p.storyTitle, p.doi, p.venue, p.summaryZh,
-          (p.authors || []).join ? p.authors.join(" ") : p.authors, (p.keywords || []).join(" ")].join(" ").toLowerCase();
+          Array.isArray(p.authors) ? p.authors.join(" ") : (p.authors || ""), (p.keywords || []).join(" ")].join(" ").toLowerCase();
         if (text.indexOf(ui.query.toLowerCase()) < 0) return false;
       }
       return true;
