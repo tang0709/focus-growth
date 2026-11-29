@@ -2,18 +2,20 @@
   "use strict";
   var C = window.FGResearchCore;
   var V = window.FGResearchContract, S = window.FGResearchSync;
+  var N = window.FGResearchNative;
   var mount = document.getElementById("research");
-  if (!C || !V || !S || !mount) return;
+  if (!C || !V || !S || !N || !mount) return;
   document.querySelector('[data-page="research"]').hidden = false;
   var STORE = new URLSearchParams(location.search).get("syncTest") === "1" ? "fg-research-v1-test" : "fg-research-v1";
   function emptyState() {
     return { schemaVersion: 1, papers: [], candidates: [], config: C.clone(C.DEFAULT_CONFIG),
       configHistory: [], configDirty: false, paperDirty: false, reminder: {}, chatUrl: "", remoteRevision: 0,
-      bases: {}, queue: {}, receipts: {}, conflicts: {}, pages: null };
+      bases: {}, queue: {}, receipts: {}, conflicts: {}, pages: null, native: N.empty() };
   }
   var state = emptyState();
   var storedRaw = null;
   var storeUnreadable = false;
+  var nativeSync;
   var ui = { tab: "today", query: "", status: "all", track: "all", order: "recommend", mode: "default", topic: "",
     notice: "", lastFetch: "", lastError: "" };
   function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (x) {
@@ -47,6 +49,14 @@
           state[key] = saved[key];
         });
         V.config(saved.config);
+        if (saved.native !== undefined) {
+          var local = saved.native;
+          if (!local || typeof local !== "object" || Array.isArray(local) || typeof local.connected !== "boolean" ||
+            !local.outbox || typeof local.outbox !== "object" || Array.isArray(local.outbox) ||
+            !local.observed || typeof local.observed !== "object" || Array.isArray(local.observed) ||
+            !Array.isArray(local.stale)) throw new Error("research_native_store_invalid");
+          state.native = local;
+        }
       }
     } catch (err) {
       state = emptyState();
@@ -150,7 +160,7 @@
       esc(p.summaryZh || "暂无完整分析。") + '</div>' +
       (p.limitations ? '<p class="r-warning">证据限制：' + esc(p.limitations) + '</p>' : "") + '</details>' +
       questions(exp.after, "阅读后的反思问题", "after") +
-      '<label class="r-block">个人笔记（仅本机）' +
+      '<label class="r-block">个人笔记（独立私有同步）' +
       '<textarea rows="4" maxlength="20000" data-r-note="' + attr(p.id || C.keyOf(p)) + '">' +
       esc((p.notes || []).filter(function (n) { return n && n.origin === "local"; }).map(function (n) { return n.text || ""; }).join("\n")) +
       '</textarea></label>' + actionButton("save-note", "保存本地笔记", ' data-r-id="' + attr(p.id || C.keyOf(p)) + '"') +
@@ -294,7 +304,8 @@
     for (var field of mount.querySelectorAll("[data-r-note], [data-r-answers] textarea")) {
       if (field.value !== field.defaultValue) {
         var owner = field.closest("[data-r-answers]");
-        drafts.set(JSON.stringify(owner ? [owner.dataset.rId, owner.dataset.rAnswers, field.name] : [field.dataset.rNote]), field.value);
+        drafts.set(JSON.stringify(owner ? [owner.dataset.rId, owner.dataset.rAnswers, field.name] : [field.dataset.rNote]),
+          {value: field.value, nativeBase: field.dataset.rNativeBase});
       }
     }
     var open = Array.from(mount.querySelectorAll("[data-r-paper] details[open]"), element => {
@@ -307,10 +318,10 @@
       '<div class="r-right"><span class="r-caption">' +
       (state.configDirty || state.paperDirty ? "存在未同步的本地科研修改" : "本地无待提交更改") + '</span>' +
       actionButton("refresh", "刷新远程数据") + '</div></div>' +
-      syncStatus() +
+      syncStatus() + nativeStatus() +
       activeTab() + (ui.notice ? '<div class="r-notice">' + esc(ui.notice) + '</div>' : "") +
       (ui.lastError ? '<div class="r-warning">' + esc(ui.lastError) + '</div>' : "") + body +
-      '<p class="r-footer">论文、评价和公开笔记可能通过 GitHub 发布。此模块不读取、删除或上传原工作台的个人任务与工作记录。科研数据本地草稿不等于 GitHub 已保存。</p>';
+      '<p class="r-footer">论文元数据和评价可通过公开归档发布。个人笔记、阅读状态和兴趣反馈由独立 Windows 科研范围同步，阅读问答保留在浏览器。</p>';
     for (var [id, index] of open) {
       var detail = mount.querySelector('[data-r-paper="' + CSS.escape(id) + '"]')?.querySelectorAll("details")[index];
       if (detail) detail.open = true;
@@ -318,8 +329,34 @@
     for (var field of mount.querySelectorAll("[data-r-note], [data-r-answers] textarea")) {
       var owner = field.closest("[data-r-answers]");
       var key = JSON.stringify(owner ? [owner.dataset.rId, owner.dataset.rAnswers, field.name] : [field.dataset.rNote]);
-      if (drafts.has(key)) field.value = drafts.get(key);
+      var draft = drafts.get(key);
+      if (draft) field.value = draft.value;
+      if (!owner) field.dataset.rNativeBase = draft?.nativeBase ??
+        JSON.stringify(state.native.observed[field.dataset.rNote]?.note ?? null);
     }
+  }
+  function nativeStatus() {
+    if (!nativeSync?.supported) return "";
+    var local = state.native, info = nativeSync.info(), view = local.view;
+    var fields = {note: "笔记", status: "阅读状态", feedback: "兴趣反馈"};
+    var conflicts = [["native-stage-choice", local.stale], ["native-remote-choice", view?.conflicts || []]];
+    return '<section class="r-native" aria-label="Windows 私有科研同步"><h3>Windows 私有科研同步</h3>' +
+      '<p class="r-muted">' + (info.active ? "已连接科研伴侣" : "科研伴侣未连接") +
+      ' · 浏览器待交付 ' + Object.keys(local.outbox).length +
+      ' · Windows 待提交 ' + esc(view?.pending ?? "—") + ' · ' + (view?.enabled ? "云端已启用" : "云端待启用") + '</p>' +
+      '<div class="r-actions">' + actionButton("native-pair", "连接 Windows 科研伴侣") +
+      (local.connected ? actionButton("native-sync", "立即同步私有科研数据") : "") + '</div>' +
+      (local.manual ? '<p class="r-muted">手动请求已排队，浏览器交付编辑后交由 Windows 执行。</p>' : "") +
+      (view?.receipt ? '<p class="r-muted">私有 GitHub 已校验提交 <code>' + esc(view.receipt.commitSha) + '</code></p>' : "") +
+      (view?.scheduledDate ? '<p class="r-muted">最近处理的 23:00 批次 ' + esc(view.scheduledDate) + '</p>' : "") +
+      (info.error || view?.error ? '<p class="r-warning">' + esc(info.error || view.error) + '</p>' : "") +
+      conflicts.map(([action, items]) => items.map((item, i) =>
+        '<details class="r-warning"><summary>' + esc(paperById(item.id)?.title || item.id) + ' · ' + esc(fields[item.field]) +
+        '冲突</summary><pre class="r-analysis">本地\n' + esc(item.local ?? item.proposed) +
+        '\n另一版本\n' + esc(item.remote ?? item.current ?? "（未记录）") + '</pre>' +
+        actionButton(action, "保留本地字段", ' data-r-choice="local" data-r-index="' + i + '"') +
+        actionButton(action, "采用另一版本", ' data-r-choice="remote" data-r-index="' + i + '"') + '</details>'
+      ).join("")).join("") + '</section>';
   }
   var syncKinds = ["config", "papers"];
   var dirtyKey = { config: "configDirty", papers: "paperDirty" };
@@ -343,7 +380,9 @@
     state.papers = value.papers.map(paper => {
       var next = C.normalizePaper(paper), old = previous.get(next.id);
       if (old?.answers) next.answers = old.answers;
-      next.notes.push(...(old?.notes || []).filter(n => n.origin === "local"));
+      next.notes.push(...(old?.notes || []).filter(n => n?.origin === "local"));
+      for (var field of ["status", "feedback", "thoroughlyReadAt"])
+        if (old && Object.hasOwn(old, field)) next[field] = old[field];
       return next;
     });
     state.candidates = value.candidates;
@@ -440,6 +479,9 @@
     if (!Object.hasOwn(dirtyKey, kind)) return;
     if (state.conflicts[kind]) { banner("请先解决冲突。"); return; }
     var operation = state.queue[kind], base = state.bases[kind];
+    if (kind === "papers" && operation && operation.privacyVersion !== 2) {
+      banner("旧版公开快照可能包含阅读状态或反馈。请先核验既有回执，或取消后重新准备。"); return;
+    }
     if (operation && base?.blobSha !== operation.baseSha) {
       banner("GitHub 基线已更新。请核验原提交回执，或取消待提交快照后重新准备。"); return;
     }
@@ -450,6 +492,7 @@
       if (kind === "papers") { value.revision = base.value.revision + 1; value.updatedAt = new Date().toISOString(); }
       try { validate(kind, value); } catch (err) { banner(err.message); return; }
       operation = { id: crypto.randomUUID(), kind, baseSha: base.blobSha, value };
+      if (kind === "papers") operation.privacyVersion = 2;
       state.queue[kind] = operation;
       if (!save()) { delete state.queue[kind]; render(); return; }
     }
@@ -514,12 +557,16 @@
       root.id = "r-dialog-root";
       document.body.appendChild(root);
     }
-    var title = mode === "import" ? "导入科研文献 JSON" : mode === "receipt" ? "核验 GitHub 提交回执" : "复制下列内容";
+    var title = mode === "import" ? "导入科研文献 JSON" : mode === "receipt" ? "核验 GitHub 提交回执" :
+      mode === "native" ? "输入 Windows 科研配对码" : "复制下列内容";
     root.innerHTML = '<dialog class="r-dialog" aria-labelledby="r-dialog-title"><h3 id="r-dialog-title">' + title + '</h3>' +
-      '<textarea aria-labelledby="r-dialog-title" id="r-fallback-text" rows="14"></textarea>' +
+      (mode === "native" ? '<p>首次连接时，浏览器内的笔记、阅读状态和反馈会排入私有科研同步。</p>' +
+        '<input type="password" autocomplete="off" aria-labelledby="r-dialog-title" id="r-fallback-text" maxlength="100">' :
+        '<textarea aria-labelledby="r-dialog-title" id="r-fallback-text" rows="14"></textarea>') +
       '<p class="r-dialog-error" role="alert"></p><div class="r-actions">' +
       (mode === "import" ? actionButton("parse-import", "验证并导入") :
-        mode === "receipt" ? actionButton("verify-receipt", "核验回执", ' data-r-kind="' + attr(kind) + '"') : "") +
+        mode === "receipt" ? actionButton("verify-receipt", "核验回执", ' data-r-kind="' + attr(kind) + '"') :
+        mode === "native" ? actionButton("native-enroll", "确认科研配对") : "") +
       actionButton("close-dialog", "关闭") + '</div></dialog>';
     document.getElementById("r-fallback-text").value = value;
     var dialog = root.querySelector("dialog");
@@ -550,13 +597,19 @@
     copy(C.recommendationPrompt(state.config, state.papers, mode, topic, false));
   }
   function paperById(id) { return state.papers.find(function (p) { return p.id === id; }); }
+  function savePrivate(p, field, editorBase) {
+    nativeSync.record(p, field, editorBase);
+    if (!save()) return false;
+    if (state.native.connected) nativeSync.cycle();
+    return true;
+  }
   function handleClick(event) {
     var tab = event.target.closest("[data-r-tab]");
     if (tab) { ui.tab = tab.getAttribute("data-r-tab"); ui.notice = ""; render(); return; }
     var feedback = event.target.closest("[data-r-feedback]");
     if (feedback) {
       var fp = paperById(feedback.getAttribute("data-r-id"));
-      if (fp) { fp.feedback = feedback.getAttribute("data-r-feedback"); markChanged("paper"); banner("已保存明确兴趣反馈，本地待科研归档同步。"); }
+      if (fp) { fp.feedback = feedback.getAttribute("data-r-feedback"); if (savePrivate(fp, "feedback")) banner("已保存私有兴趣反馈。"); }
       return;
     }
     var button = event.target.closest("[data-r-action]");
@@ -568,6 +621,21 @@
     else if (act === "refresh") fetchRemote();
     else if (act === "sync-config") prepareSync("config");
     else if (act === "sync-papers") prepareSync("papers");
+    else if (act === "native-pair") showPaste("", "native");
+    else if (act === "native-enroll") {
+      var code = document.getElementById("r-fallback-text").value.trim();
+      if (!code) return;
+      closeDialog(); nativeSync.pair(code);
+    }
+    else if (act === "native-sync") { nativeSync.manual(); render(); }
+    else if (act === "native-stage-choice" || act === "native-remote-choice") {
+      var choice = button.dataset.rChoice;
+      var list = act === "native-stage-choice" ? state.native.stale : state.native.view?.conflicts;
+      var item = list?.[Number(button.dataset.rIndex)];
+      if (!item || !["local", "remote"].includes(choice)) return;
+      if (act === "native-stage-choice") { nativeSync.resolveStage(item, choice); render(); }
+      else nativeSync.resolveRemote(item, choice);
+    }
     else if (act === "receipt" && Object.hasOwn(dirtyKey, kind)) showPaste("", "receipt", kind);
     else if (act === "verify-receipt" && Object.hasOwn(dirtyKey, kind)) {
       confirmReceipt(kind, document.getElementById("r-fallback-text").value);
@@ -614,10 +682,13 @@
       p.deletedAt = null; markChanged("paper"); banner("论文已从回收站恢复。");
     } else if (act === "save-note" && p) {
       var field = button.closest("[data-r-paper]")?.querySelector("[data-r-note]");
-      var old = (p.notes || []).filter(function (n) { return n.origin !== "local"; });
+      var old = (p.notes || []).filter(function (n) { return n?.origin !== "local"; });
       old.push({ origin: "local", text: field ? field.value : "", updatedAt: new Date().toISOString() });
       p.notes = old;
-      if (save()) { ui.notice = "个人笔记已保存在本机。"; render(); }
+      var editorBase = field?.dataset.rNativeBase;
+      if (savePrivate(p, "note", editorBase === undefined ? undefined : JSON.parse(editorBase))) {
+        ui.notice = "个人笔记已保存在本机。"; render();
+      }
     } else if (act === "restore-config") {
       var index = state.configHistory.findIndex(function (c) { return String(c.version) === button.getAttribute("data-r-version"); });
       if (index < 0) return;
@@ -726,7 +797,7 @@
       if (p && C.PAPER_STATUSES.includes(status.value)) {
         p.status = status.value;
         if (status.value === "已完成") p.thoroughlyReadAt ||= new Date().toISOString();
-        markChanged("paper");
+        savePrivate(p, "status");
       }
     }
     var candidate = event.target.closest("[data-r-candidate]");
@@ -790,7 +861,7 @@
       paper.status = "已浏览摘要";
       var select = detail.closest("[data-r-paper]")?.querySelector("[data-r-status]");
       if (select) select.value = paper.status;
-      markChanged("paper");
+      savePrivate(paper, "status");
     });
   }, true);
   document.addEventListener("click", function (event) {
@@ -800,11 +871,13 @@
   });
   function remind() { transaction(checkReminder, true); }
   localLoad();
+  nativeSync = N.create({transact: transaction, state: () => state, save, render, paper: paperById});
   render();
   fetchRemote();
   setInterval(remind, 60000);
   window.addEventListener("focus", remind);
   document.addEventListener("visibilitychange", function () { if (!document.hidden) remind(); });
   remind();
+  nativeSync.cycle();
   window.FocusGrowthResearch = { render: render, refresh: fetchRemote, getConfigVersion: function () { return state.config.version; } };
 })();

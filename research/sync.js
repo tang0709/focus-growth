@@ -14,10 +14,16 @@
   }
 
   function project(papers, candidates, base) {
+    var publicPapers = new Map((base.papers || []).map(paper => [C.keyOf(paper), paper]));
     return Object.assign({}, base, { papers: papers.map(paper => {
       var value = C.normalizePaper(paper);
       delete value.answers;
-      value.notes = value.notes.filter(n => n.origin === "public");
+      value.notes = value.notes.filter(n => n?.origin === "public");
+      var previous = publicPapers.get(value.id);
+      for (var field of ["status", "feedback", "thoroughlyReadAt"]) {
+        if (previous && Object.hasOwn(previous, field)) value[field] = previous[field];
+        else delete value[field];
+      }
       return value;
     }), candidates });
   }

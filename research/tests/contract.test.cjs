@@ -106,6 +106,20 @@ test("three-way merge preserves unrelated records and prompts only on overlappin
   remote.papers[0].events[0].reason = "replaced";
   assert.equal(S.merge("papers", base, local, remote).conflicts.some(c => c.immutable), true);
 });
+test("public research snapshots exclude current private reading fields", () => {
+  const current = load([paper()]);
+  const local = current.papers[0];
+  local.status = "阅读中";
+  local.feedback = "值得精读";
+  local.thoroughlyReadAt = "2026-11-29T00:00:00.000Z";
+  const fresh = S.project(current.papers, [], empty).papers[0];
+  for (const field of ["status", "feedback", "thoroughlyReadAt"]) assert.equal(Object.hasOwn(fresh, field), false);
+  const previous = {...fresh, status: "已浏览摘要", feedback: ""};
+  const updated = S.project(current.papers, [], {...empty, papers: [previous]}).papers[0];
+  assert.equal(updated.status, previous.status);
+  assert.equal(updated.feedback, previous.feedback);
+  assert.equal(Object.hasOwn(updated, "thoroughlyReadAt"), false);
+});
 test("receipt verifies commit, parent blob, content, fixed path and branch reachability", async () => {
   const operation = {id: "test", kind: "config", baseSha: sha("a"), value: {...config, version: 2}};
   const receipt = {operationId: "test", commitSha: sha("c"), blobSha: sha("b")};

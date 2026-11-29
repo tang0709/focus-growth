@@ -4,6 +4,8 @@
 
 # Focus & Growth V0.4 — trusted Windows companion
 
+The [Windows private research sync candidate](RESEARCH-SYNC.md) runs as a separate executable with independent authorization and state.
+
 ## Local input-activity monitoring (source update, rebuild required)
 
 The Pages workspace now counts work only when an input-backed 10-minute activity slot exists. Clicking "Start work" alone does not count elapsed wall time as activity. The browser fallback observes trusted keydown, pointerdown and wheel events only while the page is visible. It does not observe other applications.

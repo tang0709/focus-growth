@@ -37,6 +37,8 @@
 #research .r-analysis{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;margin:6px 0}
 #research .r-question-form textarea{display:block;width:100%;margin-top:4px}
 #research code{overflow-wrap:anywhere}
+#research .r-native{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:10px 0;margin:12px 0}
+#research .r-native h3{font-size:14px;margin:0 0 4px}
 #research .r-details li{padding:3px 0;overflow-wrap:anywhere}
 #research .r-minor{font-size:12px;font-weight:bold;margin-top:12px}
 #research .r-block{display:grid;gap:6px;font-size:12px;margin:12px 0}
