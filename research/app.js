@@ -204,8 +204,17 @@
       '<span class="r-caption">当前版本 v' + esc(cfg.version) + '</span></div>' +
       '<div class="r-interests">' + (cfg.interests || []).map(function (it) {
         return '<div class="r-interest"><strong>' + esc(it.label) + '</strong><small>' +
-        esc((it.keywords || []).join(" · ")) + ' · ' + esc(it.track) + ' · 优先级' + esc(it.priority) + '</small></div>';
+        esc(Array.isArray(it.keywords) ? it.keywords.join(" · ") : "") + ' · ' + esc(it.track) + ' · 优先级' + esc(it.priority) +
+        ' · ' + (it.enabled === false ? "已暂停" : "已启用") + '</small>' +
+        actionButton("toggle-interest", it.enabled === false ? "启用此方向" : "暂停此方向",
+          ' data-r-interest="' + attr(it.id) + '"') + '</div>';
       }).join("") + '</div>' +
+      '<form id="r-interest-form" class="r-filter">' +
+      '<input name="label" required maxlength="100" placeholder="新增研究方向名称（由你确认）">' +
+      '<input name="keywords" placeholder="英文关键词，以逗号分隔">' +
+      '<select name="track"><option value="core">核心研究</option><option value="explore">跨学科</option></select>' +
+      '<select name="priority"><option value="3">普通优先级</option><option value="4">较高优先级</option><option value="5">最高优先级</option></select>' +
+      '<button type="submit">确认添加方向</button></form>' +
       '<form id="r-config">' + weightRow("core", "核心研究评分权重") +
       weightRow("explore", "跨学科探索评分权重") +
       '<label class="r-block">默认稍后提醒（分钟）<input type="number" name="snoozeMinutes" min="10" max="1440" step="10" value="' +
@@ -356,6 +365,19 @@
     else if (act === "sync-config") copy(configSyncPrompt());
     else if (act === "sync-papers") copy(archiveSyncPrompt());
     else if (act === "close-dialog") closeDialog();
+    else if (act === "toggle-interest") {
+      var interestId = button.getAttribute("data-r-interest");
+      var nextConfig = C.clone(state.config);
+      var interest = (nextConfig.interests || []).find(function (it) { return it.id === interestId; });
+      if (!interest) return;
+      interest.enabled = interest.enabled === false;
+      state.configHistory.push({ version: state.config.version, savedAt: new Date().toISOString(), config: C.clone(state.config) });
+      nextConfig.version = Number(state.config.version) + 1;
+      nextConfig.updatedAt = new Date().toISOString();
+      state.config = nextConfig;
+      markChanged("config");
+      banner("研究方向状态已保存为配置 v" + nextConfig.version + "，待同步 GitHub。");
+    }
     else if (act === "import") {
       showPaste("请把 ChatGPT 返回的符合 research/SCHEMA.md 的 JSON 粘贴在此处，然后点击下面的「验证并导入」按钮。");
       var d = document.querySelector("#r-dialog-root .r-actions");
@@ -414,6 +436,26 @@
       }
       state.candidates.push(item); markChanged("paper");
       banner("已创建待核实候选。尚未查证标题、发表信息或期刊等级。");
+    } else if (event.target.id === "r-interest-form") {
+      event.preventDefault();
+      var incoming = new FormData(event.target);
+      var label = String(incoming.get("label") || "").trim();
+      if (!label || label.length > 100) { banner("研究方向名称无效。"); return; }
+      if (state.config.interests.some(function (it) { return it.label.toLowerCase() === label.toLowerCase(); })) {
+        banner("该研究方向已存在。"); return;
+      }
+      var words = String(incoming.get("keywords") || "").split(",").map(function (x) { return x.trim(); })
+        .filter(Boolean).slice(0, 20);
+      var nextConfig = C.clone(state.config);
+      nextConfig.interests.push({ id: "direction-" + Date.now(), label: label, keywords: words,
+        track: String(incoming.get("track")) === "explore" ? "explore" : "core",
+        enabled: true, priority: Number(incoming.get("priority")) || 3, source: "user-confirmed-web" });
+      state.configHistory.push({ version: state.config.version, savedAt: new Date().toISOString(), config: C.clone(state.config) });
+      nextConfig.version = Number(state.config.version) + 1;
+      nextConfig.updatedAt = new Date().toISOString();
+      state.config = nextConfig;
+      markChanged("config");
+      banner("研究方向已由用户确认添加，配置 v" + nextConfig.version + " 待 GitHub 同步。");
     } else if (event.target.id === "r-config") {
       event.preventDefault();
       var v = new FormData(event.target), next = C.clone(state.config);
