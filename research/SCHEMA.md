@@ -9,6 +9,7 @@ This research module is an addition to the existing public Focus & Growth GitHub
 - research/core.js: pure DOI/quality/scoring/import/prompt rules.
 - research/app.js: independent browser UI, prompts, candidate collection, local draft journal.
 - research/style.css: scoped UI styles matching the current Outlook-inspired dashboard.
+- [Configuration Schema](data/config.schema.json) and [public archive Schema](data/papers.schema.json) describe the JSON structure. `contract.js` enforces cross-record and temporal rules, including normalized identity, weight totals and eligibility.
 
 Local-only key: fg-research-v1 (fg-research-v1-test in syncTest=1), separate from start-workbench-v1. The paper module must not write the workbench store.
 
@@ -51,22 +52,28 @@ The committed research/data/papers.json is an empty archive; the following is SY
 The synthetic paper is explicitly NOT eligible for formal recommendations because its venue quality is unverified.
 
 - DOI is normalized to lowercase and prefixed with doi: for canonical keys. If DOI is unavailable, only a stable official HTTPS/HTTP article URL is eligible as a key. Never fabricate a DOI.
-- A paper has one master record and multiple append-only recommendation events with immutable event IDs, dates, track, configuration version, reason and optional batch ID. It may be scored under core and explore but occupy only one slot per batch.
+- A paper has one master record and multiple append-only recommendation events. Each event needs an immutable `id`, `date` (YYYY-MM-DD), `track`, `configVersion`, `reason` and `batchId`. One batch can fill at most one core and one explore slot. A batch can leave a slot empty when no paper qualifies.
 - Scores use novelty, relevance, evidence, inspiration, each 1–5 in 0.5 increments; two track-specific weighted overall ratings are computed, not stored as replacements for evidence.
 - For level=abstract-exception, evidence MUST be null, overall MUST be null, novelty and relevance must each be >=4.5. At most one such paper in each two-recommendation batch.
 - To qualify for formal recommendation, journal must have independently confirmed CAS zone 1 or 2 or JIF >=10, or a conference must have verifiable recognized top tier. Include authoritative source, data year, checked date, and invalidate after 12 months.
-- Missing quality evidence is a candidate, not formally qualified. User-added leads can enter candidates regardless of quality.
+- Missing quality evidence leaves a candidate without a recommendation event. Lead entries accept a DOI or an article URL. The browser checks the presence, age and separation of the supporting link. The researcher or retrieval workflow must independently verify the linked evidence.
 - status: 未阅读 / 已浏览摘要 / 阅读中 / 已完成.
 - feedback: 感兴趣 / 不感兴趣 / 值得精读.
 - Deleted records remain with deletedAt set. Never automatically re-recommend until restored. Re-recommend only after >=90 days, still relevant and not thoroughly read.
-- Each recommendation keeps its historical configuration version. Changing weights may recalculate the displayed aggregate from existing four scores, preserving historical raw scores.
+- Each recommendation keeps immutable snapshots of the track `evaluation` (including raw scores), `quality` and scoring `rules`. During import the browser fills these fields from the paper and the verified active configuration, and rejects supplied snapshots that differ. A new recommendation also includes a shareable `originalAbstract`, a 600–900 character `summaryZh`, and three `readingQuestions.before` and `readingQuestions.after` items each. Current card scores use current weights. The archived event retains its historical scoring rules.
+
+Paste `{"schemaVersion":1,"papers":[...]}` in the import dialog. Imports can supply publication metadata, evaluations and events. They preserve user-owned status, feedback, deletion, completion, notes and answers. Candidate entries become recommended only when a valid event is present. A validation error rejects the entire batch. Existing local data is retained if its historical events lack the snapshots required for public sync. Such records require an evidence-backed migration before publication.
 
 ## Data synchronization and trust
 
-The public static webpage has no GitHub PAT and cannot silently write to GitHub. The initial UI copies a complete ChatGPT instruction. In that authorized conversation, ChatGPT should fetch the latest GitHub blobs, compare versions and SHA, merge owned fields without erasing user notes/deletions, commit with a conditional SHA and read back the result. A copy action is NOT a success receipt. If configuration is dirty, it must be committed and confirmed before new paper recommendations are generated, otherwise stop. GitHub committed and published Pages-visible are different states; query freshness separately.
+1. Refresh remote data. The browser reads a coherent GitHub `main` snapshot pinned to a commit and reads both Pages files independently. Failed or invalid reads keep validated local data and the last verified Pages snapshot. Without a GitHub baseline, validated Pages can populate a clean local view.
+2. Resolve any overlapping field changes. The browser rebases disjoint changes on the latest blob, retains records omitted by the other side, and lets the user select a value for each overlapping field. Altered historical events require manual review. The four linked weights are selected as one group to preserve their total.
+3. Copy an instruction. The browser stores a fixed operation ID, expected file blob SHA and exact target JSON. Use the **separately authorized** GitHub connector in the user's ChatGPT conversation. Read the current blob, perform an exact conditional update of that one file on `main`, then read it back at the new commit. On a different blob SHA, stop before writing. Refresh the browser, resolve any conflicts, and recreate the operation if the old one was never committed.
+4. Paste the returned `{"operationId":"…","commitSha":"…","blobSha":"…"}`. Browser verification checks the one changed file, previous blob, resulting blob, exact JSON content and `main` ancestry. Pending operations survive refresh or offline use. Browser edits made after the snapshot stay pending. New recommendations require a verified current GitHub configuration and a resolved configuration queue.
+5. Check the separate Pages version/revision and content comparison. Pages can lag an independently verified GitHub commit.
 
-Remote read must never erase local unsent edits or infer deletion from empty JSON. Browser Markdown is displayed as escaped plain text; outbound URLs require validated HTTP(S) protocols. A Windows academic sync scope, 23:00 write-back, conflict UX and automatic sync receipts need further native implementation and user approval. Do not silently reuse the existing task-sync authorization.
+Personal notes and answers stay in the browser and are excluded from the sync payload. Publication metadata, public notes, research preferences, candidate leads, reading status, feedback and tombstones can appear in the explicit public archive operation. Page rendering escapes imported text and validates outbound HTTP(S) links. Opening the original abstract can advance unread status to abstract browsed. Completion is manual.
 
 ## Next phase
 
-Phase 1 branch implements standalone research tab, data structures, candidate add, local DOI archive import, reading statuses, interest signals, versioned local weights, 08:00 reminder, DOI-aware ChatGPT prompts and visible remote refresh. Further work: explicit Github sync receipts/field conflict handling, richer metadata and filtering, native academic sync, full-text PDF/figure study, notes time versions, task links and cross-paper graph.
+The Windows academic scope, encrypted local backups and 23:00 sync require independent authorization and native implementation. Until release, the official Pages URL does not provide these research assets. The legacy Windows companion preview can run without the new static assets. Native task and email permissions have no authority over academic writes.

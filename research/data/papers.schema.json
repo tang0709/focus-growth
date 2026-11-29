@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Focus & Growth public research archive v1",
+  "type": "object", "additionalProperties": false,
+  "required": ["schemaVersion", "revision", "papers", "candidates"],
+  "properties": {
+    "schemaVersion": {"const": 1}, "revision": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+    "updatedAt": {"$ref": "#/$defs/stamp"},
+    "papers": {"type": "array", "items": {"$ref": "#/$defs/paper"}},
+    "candidates": {"type": "array", "items": {"$ref": "#/$defs/candidate"}},
+    "recommendationEvents": {"const": []}, "journalCache": {"const": []}
+  },
+  "$defs": {
+    "id": {"type": "string", "minLength": 1},
+    "url": {"type": "string", "pattern": "^[hH][tT][tT][pP][sS]?://", "format": "uri", "maxLength": 2048},
+    "stamp": {"type": ["string", "null"], "format": "date-time"},
+    "date": {"type": "string", "format": "date"},
+    "text": {"type": "string", "maxLength": 30000},
+    "labels": {"type": "array", "maxItems": 200, "items": {"type": "string", "minLength": 1, "maxLength": 300}},
+    "questions": {"type": "array", "maxItems": 3, "items": {"type": "string", "minLength": 1, "maxLength": 1000}},
+    "quality": {
+      "type": "object", "additionalProperties": false, "required": ["type", "verified"],
+      "properties": {
+        "type": {"enum": ["journal", "conference"]}, "verified": {"type": "boolean"},
+        "casZone": {"type": ["integer", "null"], "minimum": 1, "maximum": 4},
+        "jif": {"type": ["number", "null"], "minimum": 0},
+        "dataYear": {"type": ["integer", "null"], "minimum": 1900, "maximum": 9999},
+        "source": {"oneOf": [{"$ref": "#/$defs/url"}, {"type": "null"}]},
+        "verifiedAt": {"oneOf": [{"$ref": "#/$defs/date"}, {"type": "null"}]},
+        "tier": {"type": ["string", "null"], "maxLength": 100},
+        "tierSource": {"oneOf": [{"$ref": "#/$defs/url"}, {"type": "null"}]},
+        "topTierVerified": {"type": ["boolean", "null"]}
+      },
+      "if": {"properties": {"verified": {"const": true}}},
+      "then": {
+        "required": ["source", "dataYear", "verifiedAt"],
+        "properties": {"source": {"type": "string"}, "dataYear": {"type": "integer"}, "verifiedAt": {"type": "string"}},
+        "if": {"properties": {"type": {"const": "conference"}}},
+        "then": {"required": ["tierSource", "topTierVerified"], "properties": {"tierSource": {"type": "string"}, "topTierVerified": {"const": true}}}
+      }
+    },
+    "evaluation": {
+      "type": "object", "additionalProperties": false, "required": ["level", "scores"],
+      "properties": {
+        "level": {"enum": ["fulltext", "abstract-exception"]}, "reason": {"type": "string", "maxLength": 5000},
+        "scores": {
+          "type": "object", "additionalProperties": false, "required": ["novelty", "relevance", "inspiration", "evidence"],
+          "properties": {
+            "novelty": {"$ref": "config.schema.json#/$defs/score"}, "relevance": {"$ref": "config.schema.json#/$defs/score"},
+            "inspiration": {"$ref": "config.schema.json#/$defs/score"},
+            "evidence": {"oneOf": [{"$ref": "config.schema.json#/$defs/score"}, {"type": "null"}]}
+          }
+        }
+      },
+      "if": {"properties": {"level": {"const": "abstract-exception"}}},
+      "then": {"properties": {"scores": {"properties": {"evidence": {"type": "null"}}}}},
+      "else": {"properties": {"scores": {"properties": {"evidence": {"type": "number"}}}}}
+    },
+    "event": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "date", "track", "configVersion", "batchId", "reason", "evaluation", "quality", "rules"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id", "maxLength": 200}, "batchId": {"$ref": "#/$defs/id", "maxLength": 200},
+        "date": {"$ref": "#/$defs/date"}, "track": {"enum": ["core", "explore"]},
+        "configVersion": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
+        "reason": {"type": "string", "minLength": 1, "maxLength": 5000},
+        "evaluation": {"$ref": "#/$defs/evaluation"}, "quality": {"$ref": "#/$defs/quality"},
+        "rules": {
+          "type": "object", "additionalProperties": false, "required": ["weights", "minOverall", "minEvidence", "minNovelty", "minRelevance"],
+          "properties": {
+            "weights": {"$ref": "config.schema.json#/$defs/weights"},
+            "minOverall": {"$ref": "config.schema.json#/$defs/score"}, "minEvidence": {"$ref": "config.schema.json#/$defs/score"},
+            "minNovelty": {"enum": [4.5, 5]}, "minRelevance": {"enum": [4.5, 5]}
+          }
+        }
+      }
+    },
+    "paper": {
+      "type": "object", "additionalProperties": false, "required": ["title", "firstOnlineDate", "quality", "evaluations"],
+      "anyOf": [{"required": ["doi"], "properties": {"doi": {"minLength": 1}}}, {"required": ["sourceUrl"]}],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"}, "doi": {"type": "string"},
+        "sourceUrl": {"$ref": "#/$defs/url"}, "title": {"type": "string", "minLength": 1, "maxLength": 1000},
+        "storyTitle": {"$ref": "#/$defs/text"}, "venue": {"$ref": "#/$defs/text"}, "firstOnlineDate": {"$ref": "#/$defs/date"},
+        "authors": {"$ref": "#/$defs/labels"}, "keywords": {"$ref": "#/$defs/labels"},
+        "summaryZh": {"$ref": "#/$defs/text"}, "originalAbstract": {"$ref": "#/$defs/text"},
+        "hook": {"$ref": "#/$defs/text"}, "innovation": {"$ref": "#/$defs/text"}, "limitations": {"$ref": "#/$defs/text"},
+        "quality": {"$ref": "#/$defs/quality"},
+        "evaluations": {
+          "type": "object", "additionalProperties": false, "minProperties": 1,
+          "properties": {"core": {"$ref": "#/$defs/evaluation"}, "explore": {"$ref": "#/$defs/evaluation"}}
+        },
+        "readingQuestions": {
+          "type": "object", "additionalProperties": false,
+          "properties": {"before": {"$ref": "#/$defs/questions"}, "after": {"$ref": "#/$defs/questions"}}
+        },
+        "events": {"type": "array", "items": {"$ref": "#/$defs/event"}},
+        "status": {"enum": ["未阅读", "已浏览摘要", "阅读中", "已完成"]},
+        "feedback": {"enum": ["", "感兴趣", "不感兴趣", "值得精读"]},
+        "deletedAt": {"$ref": "#/$defs/stamp"}, "thoroughlyReadAt": {"$ref": "#/$defs/stamp"},
+        "notes": {
+          "type": "array", "maxItems": 200,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["origin", "text", "updatedAt"],
+            "properties": {"origin": {"const": "public"}, "text": {"type": "string", "maxLength": 20000}, "updatedAt": {"type": "string", "format": "date-time"}}
+          }
+        }
+      }
+    },
+    "candidate": {
+      "type": "object", "additionalProperties": false, "required": ["id", "doi", "sourceUrl", "status", "priority", "addedAt", "source", "note"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"}, "doi": {"type": "string"}, "sourceUrl": {"$ref": "#/$defs/url"},
+        "status": {"enum": ["待推荐", "优先推荐", "暂缓推荐", "已推荐", "已排除"]},
+        "priority": {"enum": ["low", "medium", "high"]}, "addedAt": {"type": "string", "format": "date-time"},
+        "source": {"type": "string", "minLength": 1, "maxLength": 100}, "note": {"type": "string", "maxLength": 1000}
+      }
+    }
+  }
+}

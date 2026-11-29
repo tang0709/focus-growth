@@ -1,3 +1,10 @@
+## 2026-11-30 · Research Phase 1 draft continuation
+
+- Integrated the research tab with the latest workbench project archive and expandable dashboard metrics.
+- Added versioned research validation, immutable recommendation history, DOI-based three-way reconciliation, durable connector operations and independent GitHub receipt/Pages verification.
+- Added combined archive filters, quality source and abstract display, private reading answers, and a cross-tab write guard.
+- Verified in isolated Windows Chrome and Edge. The research module remains in draft review.
+
 ## 2026-11-30 · Research literature module Phase 1 (development branch, not deployed)
 
 - Added an isolated "科研文献" tab to the existing Outlook-inspired Focus & Growth workspace without changing existing task, activity or native sync storage.

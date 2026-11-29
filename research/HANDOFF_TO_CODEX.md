@@ -1,5 +1,14 @@
 # Codex handoff: Focus & Growth 研究文献 Phase 1
 
+## 2026-11-30 接续开发状态
+
+- 已合入当日最新 `main` 到本开发分支。工作台的指标展开、长期项目归档和邮件入口随基线保留。
+- 已实现在现有科研页内的严格验证、不可变推荐历史、字段冲突选择、离线待提交快照、GitHub 提交回执回读和独立 Pages 状态。记笔记和阅读前后问答只用科研本地存储。
+- 隔离的 Windows Chrome 和 Edge 已验证新旧页面交互。合成数据覆盖离线恢复、过期配置拦截、冲突与回执、08:00 提醒和多标签页。浏览器测试入口为 `node research/tests/windows-browser.cjs`，需要本机 Chrome、Edge 和 `playwright-core`。
+- 正式 Pages 未发布科研文件。仍需单独确认后验证真实 GitHub connector 写入和 Pages 发布；P2 Windows 学术同步、23:00 定时写回及加密备份，以及 P3 精读、规划联动和关系网络继续待办。
+
+以下是开发分支初次交接记录。
+
 日期：2026-11-30
 仓库：tang0709/focus-growth
 待审查分支：feat/research-literature-phase1-20261130

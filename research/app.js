@@ -1,11 +1,18 @@
 (function () {
   "use strict";
   var C = window.FGResearchCore;
+  var V = window.FGResearchContract, S = window.FGResearchSync;
   var mount = document.getElementById("research");
-  if (!C || !mount) return;
+  if (!C || !V || !S || !mount) return;
+  document.querySelector('[data-page="research"]').hidden = false;
   var STORE = new URLSearchParams(location.search).get("syncTest") === "1" ? "fg-research-v1-test" : "fg-research-v1";
-  var state = { schemaVersion: 1, papers: [], candidates: [], config: C.clone(C.DEFAULT_CONFIG),
-    configHistory: [], configDirty: false, paperDirty: false, reminder: {}, chatUrl: "", remoteRevision: 0 };
+  function emptyState() {
+    return { schemaVersion: 1, papers: [], candidates: [], config: C.clone(C.DEFAULT_CONFIG),
+      configHistory: [], configDirty: false, paperDirty: false, reminder: {}, chatUrl: "", remoteRevision: 0,
+      bases: {}, queue: {}, receipts: {}, conflicts: {}, pages: null };
+  }
+  var state = emptyState();
+  var storedRaw = null;
   var storeUnreadable = false;
   var ui = { tab: "today", query: "", status: "all", track: "all", order: "recommend", mode: "default", topic: "",
     notice: "", lastFetch: "", lastError: "" };
@@ -16,32 +23,59 @@
   function shortDate(v) { return typeof v === "string" ? v.slice(0, 10) : ""; }
   function localLoad() {
     try {
-      var saved = JSON.parse(localStorage.getItem(STORE) || "null");
+      storedRaw = localStorage.getItem(STORE);
+      var saved = JSON.parse(storedRaw || "null");
+      state = emptyState();
       if (saved && saved.schemaVersion !== 1) throw new Error("research_schema_migration_required");
       if (saved && saved.schemaVersion === 1) {
-        ["papers", "candidates", "configHistory"].forEach(function (k) { if (Array.isArray(saved[k])) state[k] = saved[k]; });
+        ["papers", "candidates", "configHistory"].forEach(function (k) {
+          if (!Array.isArray(saved[k]) || saved[k].some(item => !item || typeof item !== "object" || Array.isArray(item)))
+            throw new Error("research_storage_invalid");
+          state[k] = saved[k];
+        });
         if (saved.config && saved.config.tracks) state.config = saved.config;
         state.configDirty = saved.configDirty === true;
         state.paperDirty = saved.paperDirty === true;
         state.reminder = saved.reminder || {};
         state.chatUrl = C.safeUrl(saved.chatUrl || "");
         state.remoteRevision = Number(saved.remoteRevision) || 0;
+        ["bases", "queue", "receipts", "conflicts", "pages"].forEach(function (key) {
+          if (!Object.hasOwn(saved, key)) return;
+          if (!(key === "pages" && saved[key] === null) &&
+              (!saved[key] || typeof saved[key] !== "object" || Array.isArray(saved[key])))
+            throw new Error("research_storage_invalid");
+          state[key] = saved[key];
+        });
+        V.config(saved.config);
       }
-    } catch (err) { storeUnreadable = true; ui.notice = "本地科研数据无法读取或版本不兼容。为了避免覆盖原始科研数据，已禁止向该本地存储写入。请先备份并修复科研数据。原工作台不受影响。"; }
+    } catch (err) {
+      state = emptyState();
+      storeUnreadable = true;
+      ui.lastError = "本地科研数据无法读取或版本不兼容，保存已停用。请保留原数据以便修复。";
+    }
   }
   function save() {
     if (storeUnreadable) return false;
-    try { localStorage.setItem(STORE, JSON.stringify(state)); return true; }
-    catch (err) { ui.notice = "科研数据保存失败，可能是本地空间不足。请勿关闭页面，先复制待同步 JSON。"; return false; }
+    try {
+      if (localStorage.getItem(STORE) !== storedRaw) throw new Error("storage changed");
+      var next = JSON.stringify(state);
+      localStorage.setItem(STORE, next);
+      storedRaw = next;
+      return true;
+    } catch (err) { ui.lastError = "科研数据保存失败。当前修改仍在本标签内，请先保留修改，再检查存储空间或其他标签页。"; return false; }
   }
-  function sameData(a, b) {
-    if (a === b) return true;
-    if (a === null || b === null || typeof a !== typeof b) return false;
-    if (typeof a !== "object") return false;
-    if (Array.isArray(a) !== Array.isArray(b)) return false;
-    var keysA = Object.keys(a).sort(), keysB = Object.keys(b).sort();
-    return keysA.length === keysB.length && keysA.every(function (key, i) {
-      return key === keysB[i] && sameData(a[key], b[key]);
+  function transaction(action, refresh) {
+    if (!navigator.locks) { ui.lastError = "当前浏览器无法锁定科研存储，保存已停用。"; render(); return; }
+    return navigator.locks.request(STORE, function () {
+      if (storeUnreadable) { render(); return; }
+      if (localStorage.getItem(STORE) !== storedRaw) {
+        localLoad();
+        if (storeUnreadable || !refresh) {
+          ui.notice = "另一个标签已保存科研数据，当前视图已刷新。请检查并重新执行操作。";
+          render(); return;
+        }
+      }
+      return action();
     });
   }
   function markChanged(what) { if (what === "config") state.configDirty = true; else state.paperDirty = true; save(); }
@@ -80,9 +114,13 @@
     var link = safePaper ? '<a href="' + attr(safePaper) + '" target="_blank" rel="noopener noreferrer">查看论文原文</a>' : "";
     var latestEvent = Array.isArray(p.events) && p.events.length ? p.events[p.events.length - 1] : null;
     var exp = p.readingQuestions || {};
-    function questions(items, heading) {
-      return Array.isArray(items) && items.length ? '<p class="r-minor">' + heading + '</p><ol>' +
-        items.slice(0, 3).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join("") + '</ol>' : "";
+    function questions(items, heading, phase) {
+      return Array.isArray(items) && items.length ? '<form class="r-question-form" data-r-answers="' + phase +
+        '" data-r-id="' + attr(p.id) + '"><p class="r-minor">' + heading + '</p><ol>' +
+        items.slice(0, 3).map(function (x, index) {
+          return '<li><label>' + esc(x) + '<textarea rows="2" maxlength="10000" name="' + index + '">' +
+            esc(p.answers?.[phase]?.[index] || "") + '</textarea></label></li>';
+        }).join("") + '</ol><button type="submit">保存' + (phase === "before" ? "阅读前" : "阅读后") + '回答</button></form>' : "";
     }
     return '<article class="r-paper" data-r-paper="' + attr(p.id || C.keyOf(p)) + '">' +
       '<div class="r-paper-header"><div><small>' + (track === "core" ? "核心研究" : "跨学科探索") +
@@ -90,7 +128,9 @@
       '<p class="r-muted">' + esc(p.title) + '</p></div><span class="r-kind">' +
       (!C.qualityValid(p.quality, state.config) ? "待核实" : evidence === "abstract-exception" ? "摘要级例外" : "全文评估") + '</span></div>' +
       '<p class="r-meta">' + esc(Array.isArray(p.authors) ? p.authors.join(", ") : p.authors || "作者待核实") +
-      ' · ' + esc(p.venue || "刊物待核实") + ' · ' + qualityText(p.quality) + '</p>' +
+      ' · ' + esc(p.venue || "刊物待核实") + ' · ' + qualityText(p.quality) +
+      (C.safeUrl(p.quality?.source) ? ' · <a href="' + attr(C.safeUrl(p.quality.source)) +
+        '" target="_blank" rel="noopener noreferrer">质量核验来源</a>' : "") + '</p>' +
       scoreText(p, track) +
       (evidence === "abstract-exception" ? '<p class="r-warning">仅根据摘要等公开信息评价。证据质量与综合评分无法充分评估。</p>' : "") +
       '<p class="r-reason">' + esc(p.hook || p.innovation || p.summaryZh && p.summaryZh.slice(0, 170) || "尚无摘要") + '</p>' +
@@ -103,13 +143,15 @@
       }).join("") +
       actionButton("delete-paper", "移至回收站", ' data-r-id="' + attr(p.id || C.keyOf(p)) + '"') + link + '</div>' +
       '<details class="r-details"><summary>阅读前先思考 · 展开研究分析与笔记</summary>' +
-      questions(exp.before, "阅读前思考（先自行尝试回答）") +
+      questions(exp.before, "阅读前思考", "before") +
+      (p.originalAbstract ? '<details data-r-abstract="' + attr(p.id) + '"><summary>展开英文原始摘要</summary><div class="r-analysis">' +
+        esc(p.originalAbstract) + '</div></details>' : "") +
       '<details><summary>展开 AI 研究分析</summary><div class="r-analysis">' +
       esc(p.summaryZh || "暂无完整分析。") + '</div>' +
       (p.limitations ? '<p class="r-warning">证据限制：' + esc(p.limitations) + '</p>' : "") + '</details>' +
-      questions(exp.after, "阅读后的反思问题") +
-      '<label class="r-block">个人笔记（当前先存储在本地，待科研同步接入）' +
-      '<textarea rows="4" data-r-note="' + attr(p.id || C.keyOf(p)) + '">' +
+      questions(exp.after, "阅读后的反思问题", "after") +
+      '<label class="r-block">个人笔记（仅本机）' +
+      '<textarea rows="4" maxlength="20000" data-r-note="' + attr(p.id || C.keyOf(p)) + '">' +
       esc((p.notes || []).filter(function (n) { return n && n.origin === "local"; }).map(function (n) { return n.text || ""; }).join("\n")) +
       '</textarea></label>' + actionButton("save-note", "保存本地笔记", ' data-r-id="' + attr(p.id || C.keyOf(p)) + '"') +
       '</details>' +
@@ -122,6 +164,9 @@
       if (p.deletedAt) return false;
       if (ui.status !== "all" && p.status !== ui.status) return false;
       if (ui.track !== "all" && !(p.evaluations && p.evaluations[ui.track])) return false;
+      if (ui.from && p.firstOnlineDate < ui.from || ui.to && p.firstOnlineDate > ui.to) return false;
+      var fields = { venue: String(p.venue || ""), author: [].concat(p.authors || []).join(" "), topic: [].concat(p.keywords || []).join(" ") };
+      if (Object.keys(fields).some(key => ui[key] && !fields[key].toLowerCase().includes(ui[key].toLowerCase()))) return false;
       if (ui.query) {
         var text = [p.title, p.storyTitle, p.doi, p.venue, p.summaryZh,
           Array.isArray(p.authors) ? p.authors.join(" ") : (p.authors || ""), Array.isArray(p.keywords) ? p.keywords.join(" ") : ""].join(" ").toLowerCase();
@@ -156,7 +201,7 @@
       '<input id="r-topic" placeholder="可选：指定研究主题" aria-label="研究主题">' +
       actionButton("recommend", "生成并复制推荐指令", ' class="r-primary"') +
       actionButton("open-chat", "打开 ChatGPT") + '</div>' +
-      '<p class="r-muted">静态网页不能直接向固定 ChatGPT 对话发送消息。点击复制指令后，在 ChatGPT 中粘贴并发送；若配置待同步，指令要求先完成 GitHub 配置写入，再开始推荐。</p>' +
+      '<p class="r-muted">将复制的指令粘贴到 ChatGPT 对话并发送。配置改动须先核验 GitHub 提交回执。</p>' +
       '<div class="r-cards">' + (selected.length ? selected.map(function (x) { return paperCard(x.paper, x.event.track); }).join("") :
       '<div class="r-empty">尚未生成第一批论文推荐。这里不会预装虚构文献。通过推荐指令启动 ChatGPT 的真实检索。</div>') + '</div>';
   }
@@ -165,6 +210,10 @@
     return '<div class="r-intro"><div><h2>文献库</h2><p>支持关键词、作者、期刊、DOI和研究方向检索。阅读反馈与笔记先保留在独立的科研本地存储。</p></div>' +
       '<b>' + state.papers.filter(function (p) { return !p.deletedAt; }).length + ' 篇</b></div>' +
       '<form id="r-filter" class="r-filter"><input name="q" placeholder="检索标题、作者、期刊、DOI、关键词" value="' + attr(ui.query) + '">' +
+      '<label>首次发表起日 <input type="date" name="from" value="' + attr(ui.from) + '"></label>' +
+      '<label>首次发表止日 <input type="date" name="to" value="' + attr(ui.to) + '"></label>' +
+      [["venue", "期刊"], ["author", "作者"], ["topic", "主题关键词"]].map(([key, label]) =>
+        '<input name="' + key + '" aria-label="' + label + '" placeholder="' + label + '" value="' + attr(ui[key]) + '">').join("") +
       '<select name="status"><option value="all">全部阅读状态</option>' + C.PAPER_STATUSES.map(function (v) { return '<option value="' + v +
       '"' + (ui.status === v ? " selected" : "") + '>' + v + '</option>'; }).join("") + '</select>' +
       '<select name="track"><option value="all">全部研究类别</option><option value="core"' +
@@ -241,53 +290,204 @@
   }
   function render() {
     if (!mount) return;
+    var drafts = new Map();
+    for (var field of mount.querySelectorAll("[data-r-note], [data-r-answers] textarea")) {
+      if (field.value !== field.defaultValue) {
+        var owner = field.closest("[data-r-answers]");
+        drafts.set(JSON.stringify(owner ? [owner.dataset.rId, owner.dataset.rAnswers, field.name] : [field.dataset.rNote]), field.value);
+      }
+    }
+    var open = Array.from(mount.querySelectorAll("[data-r-paper] details[open]"), element => {
+      var card = element.closest("[data-r-paper]");
+      return [card.dataset.rPaper, Array.from(card.querySelectorAll("details")).indexOf(element)];
+    });
     var body = ui.tab === "today" ? today() : ui.tab === "library" ? library() :
       ui.tab === "candidates" ? candidates() : ui.tab === "interests" ? interests() : recycle();
     mount.innerHTML = '<div class="r-head"><div><h2>科研文献</h2><small>发现 · 验证 · 阅读 · 归档 · 关联研究</small></div>' +
       '<div class="r-right"><span class="r-caption">' +
       (state.configDirty || state.paperDirty ? "存在未同步的本地科研修改" : "本地无待提交更改") + '</span>' +
       actionButton("refresh", "刷新远程数据") + '</div></div>' +
+      syncStatus() +
       activeTab() + (ui.notice ? '<div class="r-notice">' + esc(ui.notice) + '</div>' : "") +
       (ui.lastError ? '<div class="r-warning">' + esc(ui.lastError) + '</div>' : "") + body +
       '<p class="r-footer">论文、评价和公开笔记可能通过 GitHub 发布。此模块不读取、删除或上传原工作台的个人任务与工作记录。科研数据本地草稿不等于 GitHub 已保存。</p>';
+    for (var [id, index] of open) {
+      var detail = mount.querySelector('[data-r-paper="' + CSS.escape(id) + '"]')?.querySelectorAll("details")[index];
+      if (detail) detail.open = true;
+    }
+    for (var field of mount.querySelectorAll("[data-r-note], [data-r-answers] textarea")) {
+      var owner = field.closest("[data-r-answers]");
+      var key = JSON.stringify(owner ? [owner.dataset.rId, owner.dataset.rAnswers, field.name] : [field.dataset.rNote]);
+      if (drafts.has(key)) field.value = drafts.get(key);
+    }
+  }
+  var syncKinds = ["config", "papers"];
+  var dirtyKey = { config: "configDirty", papers: "paperDirty" };
+  var fetchId = 0, githubFresh = false;
+  function projection(kind) {
+    return kind === "config" ? state.config : S.project(state.papers, state.candidates,
+      state.bases.papers?.value || {schemaVersion: 1, revision: state.remoteRevision});
+  }
+  function validate(kind, value) {
+    return kind === "config" ? V.config(value) : V.archive(value, C.localDate(), false);
+  }
+  function applyProjection(kind, value) {
+    if (kind === "config") {
+      if (!S.equal(state.config, value)) state.configHistory.push({
+        version: state.config.version, savedAt: new Date().toISOString(), config: state.config
+      });
+      state.config = value;
+      return;
+    }
+    var previous = new Map(state.papers.map(p => [C.keyOf(p), p]));
+    state.papers = value.papers.map(paper => {
+      var next = C.normalizePaper(paper), old = previous.get(next.id);
+      if (old?.answers) next.answers = old.answers;
+      next.notes.push(...(old?.notes || []).filter(n => n.origin === "local"));
+      return next;
+    });
+    state.candidates = value.candidates;
+    state.remoteRevision = value.revision;
+  }
+  function reconcile(kind, remote, choices) {
+    var base = state.bases[kind]?.value;
+    if (base && (kind === "config" ? remote.value.version < base.version :
+      remote.value.revision < base.revision)) throw new Error("GitHub 版本倒退");
+    if (base && state.bases[kind].blobSha !== remote.blobSha &&
+        (kind === "config" ? remote.value.version === base.version : remote.value.revision === base.revision) &&
+        !S.equal(base, remote.value)) throw new Error("GitHub 内容发生变化但版本未递增");
+    var mine = projection(kind), queued = state.queue[kind];
+    if (queued && remote.blobSha !== queued.baseSha && S.equal(queued.value, remote.value)) return;
+    var cleanConfig = kind === "config" && !base && !state.configDirty;
+    var result = cleanConfig ? {value: remote.value, conflicts: []} : S.merge(kind, base, mine, remote.value, choices);
+    if (result.conflicts.length) {
+      state.conflicts[kind] = { remote, items: result.conflicts };
+      return;
+    }
+    validate(kind, result.value);
+    delete state.conflicts[kind];
+    applyProjection(kind, result.value);
+    state.bases[kind] = remote;
+    state[dirtyKey[kind]] = !!queued || !S.equal(result.value, remote.value);
+  }
+  function syncStatus() {
+    var lines = syncKinds.map(kind => {
+      var label = kind === "config" ? "配置" : "归档";
+      var page = state.pages?.[kind];
+      var receipt = state.receipts[kind], pending = state.queue[kind];
+      var release = "Pages " + (page ? (kind === "config" ? "v" + page.version : "r" + page.revision) : "未核验") +
+        (receipt && page ? (S.equal(receipt.value, page) ? "（内容与回执一致）" : "（内容与回执不同）") : "");
+      return '<p class="r-muted">' + label + ' · ' + esc(release) +
+        (receipt ? ' · GitHub 已提交 <code>' + esc(receipt.commitSha) + '</code>' : '') +
+        (pending ? ' · 待核验回执' + actionButton("receipt", "粘贴 GitHub 回执", ' data-r-kind="' + kind + '"') +
+          actionButton("cancel-sync", "取消待提交快照", ' data-r-kind="' + kind + '"') : '') + '</p>';
+    });
+    var conflicts = syncKinds.map(kind => {
+      var conflict = state.conflicts[kind];
+      if (!conflict) return "";
+      if (conflict.items.some(item => item.immutable)) return '<p class="r-warning">发现历史推荐事件冲突。请修复 GitHub 中的事件记录后重新拉取。</p>';
+      return '<form class="r-warning" data-r-conflicts="' + kind + '"><h3>解决' +
+        (kind === "config" ? "配置" : "归档") + '冲突</h3>' +
+        conflict.items.map((item, i) => '<fieldset><legend>' + esc(item.path.join(" / ")) +
+          '</legend><details><summary>对照字段内容</summary><pre class="r-analysis">本地\n' +
+          esc(JSON.stringify(item.local, null, 2) ?? "（缺失）") + '\nGitHub\n' +
+          esc(JSON.stringify(item.remote, null, 2) ?? "（缺失）") + '</pre></details>' +
+          '<select name="' + i + '" required><option value="">选择保留版本</option><option value="local">保留本地</option>' +
+          '<option value="remote">采用 GitHub</option></select></fieldset>').join("") +
+        '<button type="submit">应用冲突选择</button></form>';
+    });
+    return lines.concat(conflicts).join("");
   }
   async function fetchRemote() {
-    ui.lastError = "";
-    try {
-      var base = "research/data/";
-      var responses = await Promise.all([
-        fetch(base + "papers.json?v=" + Date.now(), { cache: "no-store" }),
-        fetch(base + "config.json?v=" + Date.now(), { cache: "no-store" })
-      ]);
-      if (!responses[0].ok || !responses[1].ok) throw new Error("远程科研 JSON 文件不可读取");
-      var archive = await responses[0].json(), config = await responses[1].json();
-      if (archive.schemaVersion !== 1 || !Array.isArray(archive.papers) || config.schemaVersion !== 1 || !config.tracks)
-        throw new Error("远程 JSON 版本或结构不合法");
-      var current = C.clone(state.papers);
-      var localCandidateSnapshot = C.clone(state.candidates);
-      var remoteMap = new Map(archive.papers.map(function (p) { return [C.keyOf(p), p]; }));
-      var papersIdentical = current.every(function (p) {
-        var remote = remoteMap.get(C.keyOf(p));
-        return !!remote && sameData(p, C.normalizePaper(remote));
-      });
-      var candidateMap = new Map((archive.candidates || []).map(function (c) { return [c.id, c]; }));
-      var candidatesIdentical = localCandidateSnapshot.every(function (c) { return sameData(c, candidateMap.get(c.id)); });
-      if (state.paperDirty && papersIdentical && candidatesIdentical) state.paperDirty = false;
-      if (state.configDirty && sameData(state.config, config)) state.configDirty = false;
-      state.papers = C.mergePapers(current, archive.papers);
-      if (!state.configDirty && Number(config.version) >= Number(state.config.version)) state.config = config;
-      var candidateIds = new Set(state.candidates.map(function (c) { return c.id; }));
-      (archive.candidates || []).forEach(function (c) { if (c && c.id && !candidateIds.has(c.id)) { state.candidates.push(c); candidateIds.add(c.id); } });
-      state.remoteRevision = archive.revision || 0;
-      ui.lastFetch = new Date().toLocaleString();
-      ui.notice = "已读取 GitHub Pages 上可见的科研文件（" + ui.lastFetch +
-        "）。提交 GitHub 与 Pages 发布可能不同步；本地未提交的修改仍被保留。";
-      save();
-    } catch (err) {
-      ui.lastError = "远程科研文件检查失败：" + (err.message || String(err)) +
-        "。不会用空结果清除本地论文。请检查部署状态或网络。";
+    var request = ++fetchId;
+    var pages = Promise.all(syncKinds.map(async kind => {
+      var response = await fetch("research/data/" + kind + ".json?v=" + Date.now(),
+        {cache: "no-store", signal: AbortSignal.timeout(10000)});
+      if (!response.ok) throw new Error("Pages HTTP " + response.status);
+      return validate(kind, await response.json());
+    })).then(values => { V.compatible(values[1], values[0], S.equal); return values; });
+    var github = S.head().then(ref => Promise.all(syncKinds.map(async kind => {
+      var data = await S.read(kind, ref);
+      validate(kind, data.value);
+      return data;
+    }))).then(values => { V.compatible(values[1].value, values[0].value, S.equal); return values; });
+    var results = await Promise.allSettled([pages, github]);
+    return transaction(function () {
+      if (request !== fetchId) return;
+      ui.lastError = "";
+      if (results[0].status === "fulfilled") {
+        state.pages = {config: results[0].value[0], papers: results[0].value[1]};
+      } else ui.lastError = "Pages 拉取失败，保留上次核验的版本。";
+      githubFresh = false;
+      if (results[1].status === "fulfilled") {
+        try {
+          syncKinds.forEach((kind, i) => reconcile(kind, results[1].value[i]));
+          githubFresh = true;
+        } catch (err) { ui.lastError += " GitHub 数据与本地草稿无法合并：" + err.message; }
+      } else {
+        ui.lastError += " GitHub 拉取失败，使用已验证的本地数据：" + results[1].reason.message;
+        if (state.pages && !state.bases.config && !state.configDirty) applyProjection("config", state.pages.config);
+        if (state.pages && !state.bases.papers && !state.paperDirty) {
+          var fallback = S.merge("papers", undefined, projection("papers"), state.pages.papers);
+          if (!fallback.conflicts.length) applyProjection("papers", fallback.value);
+        }
+      }
+      save(); render();
+    }, true);
+  }
+
+  function prepareSync(kind) {
+    if (!Object.hasOwn(dirtyKey, kind)) return;
+    if (state.conflicts[kind]) { banner("请先解决冲突。"); return; }
+    var operation = state.queue[kind], base = state.bases[kind];
+    if (operation && base?.blobSha !== operation.baseSha) {
+      banner("GitHub 基线已更新。请核验原提交回执，或取消待提交快照后重新准备。"); return;
     }
-    render();
+    if (!operation) {
+      if (!base) { banner("请先成功读取 GitHub 最新文件，再准备同步。"); return; }
+      var value = C.clone(projection(kind));
+      if (S.equal(base.value, value)) { banner("没有待提交的公开科研修改。"); return; }
+      if (kind === "papers") { value.revision = base.value.revision + 1; value.updatedAt = new Date().toISOString(); }
+      try { validate(kind, value); } catch (err) { banner(err.message); return; }
+      operation = { id: crypto.randomUUID(), kind, baseSha: base.blobSha, value };
+      state.queue[kind] = operation;
+      if (!save()) { delete state.queue[kind]; render(); return; }
+    }
+    copy(S.instruction(operation));
+  }
+
+  async function confirmReceipt(kind, serialized) {
+    var operation = state.queue[kind];
+    if (!operation) return;
+    try {
+      var receipt = JSON.parse(serialized);
+      var verified = await S.verify(operation, receipt);
+      await transaction(function () {
+        if (state.queue[kind]?.id !== operation.id) return;
+        var latest = state.bases[kind];
+        var operationVersion = kind === "config" ? operation.value.version : operation.value.revision;
+        var latestVersion = kind === "config" ? latest?.value.version : latest?.value.revision;
+        delete state.queue[kind];
+        state.receipts[kind] = {commitSha: receipt.commitSha, blobSha: verified.blobSha, value: verified.value};
+        if (!(latestVersion > operationVersion)) {
+          var current = projection(kind);
+          if (kind === "papers") {
+            current.revision = operation.value.revision;
+            current.updatedAt = operation.value.updatedAt;
+            state.remoteRevision = current.revision;
+          }
+          state.bases[kind] = verified;
+          state[dirtyKey[kind]] = !S.equal(current, verified.value);
+        } else {
+          state[dirtyKey[kind]] = !S.equal(projection(kind), latest.value);
+        }
+        save(); closeDialog(); banner("GitHub 回执已核验。Pages 发布状态单独显示。");
+      }, true);
+      fetchRemote();
+    } catch (err) {
+      var error = document.querySelector("#r-dialog-root .r-dialog-error");
+      if (error) error.textContent = "回执未通过核验：" + err.message;
+    }
   }
   async function copy(text) {
     try {
@@ -307,33 +507,27 @@
       showPaste(text);
     }
   }
-  function showPaste(value) {
+  function showPaste(value, mode, kind) {
     var root = document.getElementById("r-dialog-root");
     if (!root) {
       root = document.createElement("div");
       root.id = "r-dialog-root";
       document.body.appendChild(root);
     }
-    root.innerHTML = '<div class="r-overlay"><div class="r-dialog"><h3>复制下列内容</h3>' +
-      '<textarea id="r-fallback-text" rows="14"></textarea><div class="r-actions">' +
-      actionButton("close-dialog", "关闭") + '</div></div></div>';
+    var title = mode === "import" ? "导入科研文献 JSON" : mode === "receipt" ? "核验 GitHub 提交回执" : "复制下列内容";
+    root.innerHTML = '<dialog class="r-dialog" aria-labelledby="r-dialog-title"><h3 id="r-dialog-title">' + title + '</h3>' +
+      '<textarea aria-labelledby="r-dialog-title" id="r-fallback-text" rows="14"></textarea>' +
+      '<p class="r-dialog-error" role="alert"></p><div class="r-actions">' +
+      (mode === "import" ? actionButton("parse-import", "验证并导入") :
+        mode === "receipt" ? actionButton("verify-receipt", "核验回执", ' data-r-kind="' + attr(kind) + '"') : "") +
+      actionButton("close-dialog", "关闭") + '</div></dialog>';
     document.getElementById("r-fallback-text").value = value;
+    var dialog = root.querySelector("dialog");
+    dialog.addEventListener("close", function () { if (dialog.isConnected) root.replaceChildren(); });
+    dialog.showModal();
     document.getElementById("r-fallback-text").select();
   }
-  function closeDialog() { var e = document.getElementById("r-dialog-root"); if (e) e.innerHTML = ""; }
-  function configSyncPrompt() {
-    return "请仅同步 Focus & Growth 公开仓库 tang0709/focus-growth 的 research/data/config.json，不修改任务或邮箱数据。\n" +
-      "请先读取远程配置与版本，检测并发修改，必要时停止并报告冲突。成功写入和回读验证后，再告知真实 commit SHA。" +
-      " 不得声称 GitHub Pages 已立即刷新。完整目标 JSON：\n" + JSON.stringify(state.config, null, 2);
-  }
-  function archiveSyncPrompt() {
-    return "请同步 Focus & Growth 公开仓库 tang0709/focus-growth 的 research/data/papers.json。\n" +
-      "这是用户明确要求同步的科研数据，不包含任何工作任务数据。先获取远程最新版本，按 DOI 规范化合并论文、推荐事件、笔记和软删除，避免覆盖并发编辑，写入后回读校验。" +
-      "若发现冲突或写入权限不足，停止并报告，不得谎称同步成功。网页提交与 Pages 发布是两种状态。\n" +
-      "待合并 JSON：\n" + JSON.stringify({
-        schemaVersion: 1, revision: state.remoteRevision, papers: state.papers, candidates: state.candidates
-      }, null, 2);
-  }
+  function closeDialog() { document.querySelector("#r-dialog-root dialog")?.close(); }
   function openChat() {
     var chat = state.chatUrl || "https://chatgpt.com/";
     var parsed = C.safeUrl(chat);
@@ -347,7 +541,13 @@
     var mode = document.getElementById("r-mode")?.value || "default";
     var topic = document.getElementById("r-topic")?.value.trim() || "";
     if (mode === "topic" && !topic) { banner("选择指定主题时必须填写主题。"); return; }
-    copy(C.recommendationPrompt(state.config, state.papers, mode, topic, state.configDirty));
+    if (state.configDirty || state.queue.config || state.conflicts.config) {
+      banner("配置有待同步修改。请在研究兴趣中提交配置并核验 GitHub 回执，再生成推荐指令。"); return;
+    }
+    if (!state.bases.config || !githubFresh) {
+      banner("生成推荐前需要成功读取 GitHub 最新配置。请刷新远程数据。"); return;
+    }
+    copy(C.recommendationPrompt(state.config, state.papers, mode, topic, false));
   }
   function paperById(id) { return state.papers.find(function (p) { return p.id === id; }); }
   function handleClick(event) {
@@ -362,11 +562,20 @@
     var button = event.target.closest("[data-r-action]");
     if (!button) return;
     var act = button.getAttribute("data-r-action"), id = button.getAttribute("data-r-id"), p = paperById(id);
+    var kind = button.getAttribute("data-r-kind");
     if (act === "recommend") runRecommend();
     else if (act === "open-chat") openChat();
     else if (act === "refresh") fetchRemote();
-    else if (act === "sync-config") copy(configSyncPrompt());
-    else if (act === "sync-papers") copy(archiveSyncPrompt());
+    else if (act === "sync-config") prepareSync("config");
+    else if (act === "sync-papers") prepareSync("papers");
+    else if (act === "receipt" && Object.hasOwn(dirtyKey, kind)) showPaste("", "receipt", kind);
+    else if (act === "verify-receipt" && Object.hasOwn(dirtyKey, kind)) {
+      confirmReceipt(kind, document.getElementById("r-fallback-text").value);
+    }
+    else if (act === "cancel-sync" && Object.hasOwn(dirtyKey, kind)) {
+      if (!confirm("取消此待提交快照？本地草稿会保留。若已提交，请先核验回执。")) return;
+      delete state.queue[kind]; save(); banner("已取消待提交快照，本地草稿仍保留。"); fetchRemote();
+    }
     else if (act === "close-dialog") closeDialog();
     else if (act === "toggle-interest") {
       var interestId = button.getAttribute("data-r-interest");
@@ -381,20 +590,21 @@
       markChanged("config");
       banner("研究方向状态已保存为配置 v" + nextConfig.version + "，待同步 GitHub。");
     }
-    else if (act === "import") {
-      showPaste("请把 ChatGPT 返回的符合 research/SCHEMA.md 的 JSON 粘贴在此处，然后点击下面的「验证并导入」按钮。");
-      var d = document.querySelector("#r-dialog-root .r-actions");
-      if (d) d.insertAdjacentHTML("afterbegin", actionButton("parse-import", "验证并导入"));
-    } else if (act === "parse-import") {
+    else if (act === "import") showPaste("", "import");
+    else if (act === "parse-import") {
       try {
         var bundle = JSON.parse(document.getElementById("r-fallback-text").value);
-        var result = C.importBundle(bundle, state.papers, state.config);
-        if (!result.ok) { alert("导入被拒绝：\n" + result.errors.slice(0, 10).join("\n")); return; }
+        if ((state.configDirty || state.conflicts.config || state.queue.config || !state.bases.config) &&
+          bundle?.papers?.some?.(paper => paper?.events?.length))
+          throw new Error("请先核验配置同步回执，再导入正式推荐");
+        var result = V.importPapers(bundle, {schemaVersion: 1, revision: state.remoteRevision,
+          papers: state.papers, candidates: state.candidates}, state.config, C.localDate(), S.equal);
         state.papers = result.papers;
+        state.candidates = result.candidates;
         markChanged("paper");
         closeDialog();
-        banner("已验证并导入 " + result.importedCount + " 篇到本地科研存储，尚未写入 GitHub。");
-      } catch (err) { alert("不是有效 JSON：" + err.message); }
+        banner("已验证并导入 " + bundle.papers.length + " 篇到本地科研存储，尚未写入 GitHub。");
+      } catch (err) { document.querySelector("#r-dialog-root .r-dialog-error").textContent = "导入被拒绝：" + err.message; }
     } else if (act === "delete-paper" && p) {
       if (confirm("将该论文移至回收站？不会物理删除记录。")) {
         p.deletedAt = new Date().toISOString();
@@ -403,11 +613,11 @@
     } else if (act === "restore-paper" && p) {
       p.deletedAt = null; markChanged("paper"); banner("论文已从回收站恢复。");
     } else if (act === "save-note" && p) {
-      var field = mount.querySelector('[data-r-note="' + CSS.escape(id) + '"]');
+      var field = button.closest("[data-r-paper]")?.querySelector("[data-r-note]");
       var old = (p.notes || []).filter(function (n) { return n.origin !== "local"; });
       old.push({ origin: "local", text: field ? field.value : "", updatedAt: new Date().toISOString() });
       p.notes = old;
-      markChanged("paper"); banner("个人笔记已在科研本地存储中保存，尚未公开同步。");
+      if (save()) { ui.notice = "个人笔记已保存在本机。"; render(); }
     } else if (act === "restore-config") {
       var index = state.configHistory.findIndex(function (c) { return String(c.version) === button.getAttribute("data-r-version"); });
       if (index < 0) return;
@@ -421,12 +631,30 @@
     }
   }
   function handleSubmit(event) {
-    if (event.target.id === "r-filter") {
+    if (event.target.matches("[data-r-conflicts]")) {
+      var kind = event.target.getAttribute("data-r-conflicts"), conflict = state.conflicts[kind];
+      if (!conflict) return;
+      var form = new FormData(event.target);
+      var choices = Object.fromEntries(conflict.items.map((item, i) => [item.key, form.get(String(i))]));
+      try {
+        reconcile(kind, conflict.remote, choices);
+        save(); render();
+      } catch (err) { ui.lastError = "合并结果未通过校验：" + err.message; render(); }
+    } else if (event.target.matches("[data-r-answers]")) {
+      var p = paperById(event.target.dataset.rId), phase = event.target.dataset.rAnswers;
+      if (!p || !["before", "after"].includes(phase)) return;
+      var answers = new FormData(event.target);
+      p.answers = Object.assign({}, p.answers, { [phase]: (p.readingQuestions?.[phase] || []).map((_, i) =>
+        String(answers.get(String(i)) || "").slice(0, 10000)) });
+      if (save()) { ui.notice = "阅读回答已保存在本机。"; render(); }
+    } else if (event.target.id === "r-filter") {
       event.preventDefault(); var fields = new FormData(event.target);
       ui.query = String(fields.get("q") || "").trim();
       ui.status = String(fields.get("status") || "all");
       ui.track = String(fields.get("track") || "all");
       ui.order = String(fields.get("order") || "recommend");
+      for (var key of ["from", "to", "venue", "author", "topic"]) ui[key] = String(fields.get(key) || "").trim();
+      if (ui.from && ui.to && ui.from > ui.to) { banner("首次发表起日须早于或等于止日。"); return; }
       render();
     } else if (event.target.id === "r-candidate-form") {
       event.preventDefault();
@@ -448,9 +676,9 @@
         banner("该研究方向已存在。"); return;
       }
       var words = String(incoming.get("keywords") || "").split(",").map(function (x) { return x.trim(); })
-        .filter(Boolean).slice(0, 20);
+        .filter(Boolean).slice(0, 20).map(word => word.slice(0, 200));
       var nextConfig = C.clone(state.config);
-      nextConfig.interests.push({ id: "direction-" + Date.now(), label: label, keywords: words,
+      nextConfig.interests.push({ id: "direction-" + crypto.randomUUID(), label: label, keywords: words,
         track: String(incoming.get("track")) === "explore" ? "explore" : "core",
         enabled: true, priority: Number(incoming.get("priority")) || 3, source: "user-confirmed-web" });
       state.configHistory.push({ version: state.config.version, savedAt: new Date().toISOString(), config: C.clone(state.config) });
@@ -495,12 +723,19 @@
     var status = event.target.closest("[data-r-status]");
     if (status) {
       var p = paperById(status.getAttribute("data-r-status"));
-      if (p && C.PAPER_STATUSES.includes(status.value)) { p.status = status.value; markChanged("paper"); }
+      if (p && C.PAPER_STATUSES.includes(status.value)) {
+        p.status = status.value;
+        if (status.value === "已完成") p.thoroughlyReadAt ||= new Date().toISOString();
+        markChanged("paper");
+      }
     }
     var candidate = event.target.closest("[data-r-candidate]");
     if (candidate) {
       var c = state.candidates.find(function (x) { return x.id === candidate.getAttribute("data-r-candidate"); });
       if (c && C.CANDIDATE_STATUSES.includes(candidate.value)) {
+        if (candidate.value === "已推荐" && !state.papers.some(p => C.keyOf(p) === c.id && p.events?.length)) {
+          banner("候选须有通过验证的推荐事件，才能标记为已推荐。"); return;
+        }
         c.status = candidate.value;
         markChanged("paper");
         if (candidate.value === "已排除") render();
@@ -524,31 +759,52 @@
     dialog.addEventListener("click", function (event) {
       var button = event.target.closest("[data-remind]");
       if (!button) return;
-      var choice = button.getAttribute("data-remind");
-      if (choice === "later") state.reminder.snoozeUntil = Date.now() + (state.config.snoozeMinutes || 60) * 60000;
-      else { state.reminder.mutedDate = date; state.reminder.snoozeUntil = null; }
-      save(); dialog.remove();
-      if (choice === "read") {
-        var nav = document.querySelector('[data-page="research"]');
-        if (nav) nav.click();
-        ui.tab = "today"; render();
-      }
+      transaction(function () {
+        var choice = button.getAttribute("data-remind");
+        if (choice === "later") state.reminder.snoozeUntil = Date.now() + state.config.snoozeMinutes * 60000;
+        else { state.reminder.mutedDate = date; state.reminder.snoozeUntil = null; }
+        save(); dialog.remove();
+        if (choice === "read") {
+          var nav = document.querySelector('[data-page="research"]');
+          if (nav) nav.click();
+          ui.tab = "today"; render();
+        }
+      }, true);
     });
     document.body.appendChild(dialog);
   }
-  mount.addEventListener("click", handleClick);
-  mount.addEventListener("submit", handleSubmit);
-  mount.addEventListener("change", handleChange);
+  mount.addEventListener("click", function (event) { transaction(() => handleClick(event)); });
+  mount.addEventListener("submit", function (event) {
+    event.preventDefault();
+    transaction(() => handleSubmit(event));
+  });
+  mount.addEventListener("change", function (event) {
+    if (event.target.matches("[data-r-status],[data-r-candidate]")) transaction(() => handleChange(event));
+  });
+  mount.addEventListener("toggle", function (event) {
+    var detail = event.target;
+    if (!detail.matches("[data-r-abstract]") || !detail.open) return;
+    transaction(function () {
+      var paper = paperById(detail.dataset.rAbstract);
+      if (paper?.status !== "未阅读") return;
+      paper.status = "已浏览摘要";
+      var select = detail.closest("[data-r-paper]")?.querySelector("[data-r-status]");
+      if (select) select.value = paper.status;
+      markChanged("paper");
+    });
+  }, true);
   document.addEventListener("click", function (event) {
     var root = document.getElementById("r-dialog-root");
-    if (root && root.contains(event.target)) handleClick(event);
+    if (root && root.contains(event.target) && event.target.closest("[data-r-action]"))
+      transaction(() => handleClick(event));
   });
+  function remind() { transaction(checkReminder, true); }
   localLoad();
   render();
   fetchRemote();
-  setInterval(checkReminder, 60000);
-  window.addEventListener("focus", checkReminder);
-  document.addEventListener("visibilitychange", function () { if (!document.hidden) checkReminder(); });
-  checkReminder();
+  setInterval(remind, 60000);
+  window.addEventListener("focus", remind);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) remind(); });
+  remind();
   window.FocusGrowthResearch = { render: render, refresh: fetchRemote, getConfigVersion: function () { return state.config.version; } };
 })();

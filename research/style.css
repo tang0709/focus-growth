@@ -34,7 +34,9 @@
 #research .r-details{margin-top:8px;border-top:1px solid var(--line);padding-top:9px}
 #research .r-details summary{color:#3265a2;cursor:pointer;font-size:12px;font-weight:600;margin:3px 0 10px}
 #research .r-details details{background:#f8fafc;border:1px solid var(--line);padding:10px;margin:10px 0;border-radius:7px}
-#research .r-analysis{white-space:pre-wrap;line-height:1.65;margin:6px 0}
+#research .r-analysis{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;margin:6px 0}
+#research .r-question-form textarea{display:block;width:100%;margin-top:4px}
+#research code{overflow-wrap:anywhere}
 #research .r-details li{padding:3px 0;overflow-wrap:anywhere}
 #research .r-minor{font-size:12px;font-weight:bold;margin-top:12px}
 #research .r-block{display:grid;gap:6px;font-size:12px;margin:12px 0}
@@ -56,6 +58,9 @@
 .r-overlay{position:fixed;inset:0;z-index:45;background:rgba(21,38,59,.45);display:flex;justify-content:center;align-items:center;padding:16px}
 .r-dialog{background:#fff;border-radius:12px;width:min(660px,100%);max-height:90vh;overflow:auto;box-shadow:0 14px 45px #18324a40;padding:20px;color:#293f5d}
 .r-dialog h3{margin-bottom:10px}
+#r-dialog-root dialog{margin:auto;max-width:calc(100% - 32px);border:1px solid var(--line)}
+#r-dialog-root dialog::backdrop{background:rgba(21,38,59,.45)}
+#r-dialog-root .r-dialog-error{color:#a4262c;overflow-wrap:anywhere}
 .r-dialog textarea{width:100%;min-height:230px;resize:vertical;font-size:12px}
 .r-dialog .r-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
 @media(max-width:720px){#research .r-cards{grid-template-columns:minmax(0,1fr)}#research .r-head,#research .r-intro{align-items:flex-start;flex-direction:column}#research .r-filter>*{width:100%}#research .r-paper-header{flex-wrap:wrap}#research .r-tabs button{padding:8px}}

@@ -184,7 +184,8 @@
     });
     var batchExceptions = new Map();
     bundle.papers.forEach(function (p) {
-      (p.events || []).forEach(function (event) {
+      (Array.isArray(p?.events) ? p.events : []).forEach(function (event) {
+        if (!event) return;
         var evaluation = p.evaluations && p.evaluations[event.track];
         if (!event.batchId || !evaluation || evaluation.level !== "abstract-exception") return;
         batchExceptions.set(event.batchId, (batchExceptions.get(event.batchId) || 0) + 1);
@@ -219,9 +220,9 @@
     });
     var instruction = [
       "你正在固定的科研文献推荐对话中。请基于下列用户已确认的研究配置实施一次论文检索与推荐。",
-      "操作顺序：1. 核对 GitHub 仓库 tang0709/focus-growth 的 research/data/config.json、papers.json 最新版本；2. 必要时将本条指令所带的未同步配置写入 GitHub 并核对回执；3. 仅在配置成功同步后检索推荐；4. 核实论文真实来源，输出两篇并归档，写入失败须明确说明。",
+      "操作顺序：1. 只读核对 GitHub 仓库 tang0709/focus-growth 的 research/data/config.json、papers.json，确认所附配置与 GitHub 一致；2. 核实论文来源并生成可供网页验证导入的 JSON；3. 如实说明导入和公开归档仍由用户发起。",
       "不要声称已同步、已阅读全文、期刊已核验或已归档，除非确有相应证据。",
-      pending ? "重要：网页存在未同步本地配置。本次必须先写入并验证 research/data/config.json，若写入失败立即停止推荐，不能默默使用旧配置。" : "网页配置无待同步改动，仍须以最新 GitHub 文件与版本号交叉检查。",
+      pending ? "重要：网页存在未同步本地配置。必须先写入并验证 research/data/config.json，请停止推荐，等待用户提供已核验的配置。" : "网页配置无待同步改动；如与 GitHub 文件内容或版本不一致，停止推荐并通知用户刷新。",
       "模式：" + (mode || "default") + (topic ? "。指定主题：" + topic : "") + "。默认两篇依次为核心研究和跨学科探索，类别分别排序。一篇双类别论文每批只能占一个名额。",
       "研究范围动态覆盖材料科学、力学、先进制造、仿生、冲击防护、4D打印、机械超材料及经用户确认的新方向。",
       "优先首次在线发表近7天，其次30天、90天、1年、3年。初筛约30–50篇、深入评估约5–8篇，质量优先，不强凑数量。",
@@ -231,7 +232,7 @@
       "每篇中文摘要约600–900字，附反常识故事标题、英文原标题、DOI、方法、定量结果、证据与限制、阅读前3问、阅读后3问。",
       "检索来源以期刊/论文官方英文页面等可核验来源为主；不使用简体中文网站；参考文献的真实性进行二次确认；在所有结论中区分事实与推断。",
       "同 DOI 同一主记录，多次推荐单独创建事件。重荐原则上间隔至少90天且未精读。回收站论文绝不自动重荐。不得改动网页任务数据。",
-      "按 research/SCHEMA.md 生成符合 schemaVersion=1 的 JSON，只有真正完成 GitHub 写入与校验后才标记已归档。",
+      "按 research/SCHEMA.md 生成可粘贴的 {schemaVersion:1,papers:[...]}，每个正式推荐事件提供 id、date、track、configVersion、batchId、reason，同批使用同一个 batchId。提供 originalAbstract、summaryZh、readingQuestions.before 和 after；只输出有权复制的英文摘要。找不到必要来源或摘要的文献保留为待核实候选。用户将从网页确认所需公开写入。",
       "本次网页配置 JSON：" + JSON.stringify(opts),
       "当前网页可见 DOI 索引（仍须以GitHub为准）：" + JSON.stringify(canonical)
     ];
