@@ -5,7 +5,7 @@ public static class GmailReadTransport {
  public static string Url(Dictionary<string,object> request){
   Schema.Require(request.Count==2&&request.ContainsKey("path")&&request.ContainsKey("params"),"gmail_request_shape");string path=J.Str(request["path"]);Schema.Require(path!=null&&Regex.IsMatch(path,@"^/gmail/v1/users/me/(?:profile|history|messages|messages/[A-Za-z0-9_-]{1,150}(?:/attachments/[A-Za-z0-9_-]{1,4096})?|threads/[A-Za-z0-9_-]{1,150})$"),"gmail_path_rejected");
   var p=J.Obj(request["params"]);Schema.Require(p.Count<=6,"gmail_query_limit");var parts=new List<string>();foreach(var pair in p){string value=pair.Value is bool?((bool)pair.Value?"true":"false"):Convert.ToString(pair.Value,System.Globalization.CultureInfo.InvariantCulture);bool ok=false;
-   if(pair.Key=="q")ok=path.EndsWith("/messages")&&Regex.IsMatch(value,@"^after:[0-9]{1,15}$");
+   if(pair.Key=="q")ok=path.EndsWith("/messages")&&Regex.IsMatch(value,@"^after:[0-9]{1,15}(?: in:inbox category:primary -category:promotions)?$");
    if(pair.Key=="maxResults")ok=Regex.IsMatch(value,@"^[0-9]{1,3}$")&&Int32.Parse(value)>=1&&Int32.Parse(value)<=500;
    if(pair.Key=="startHistoryId")ok=path.EndsWith("/history")&&Regex.IsMatch(value,@"^[0-9]{1,40}$");
    if(pair.Key=="historyTypes")ok=path.EndsWith("/history")&&value=="messageAdded";
