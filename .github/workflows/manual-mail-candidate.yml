@@ -1,12 +1,13 @@
 name: Manual GPT candidate (no live mail)
 on:
-  push:
-    branches: [feature/mail-review-manual-gpt]
+  pull_request:
+    branches: [feature/mail-review-v1]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   offline-windows:
+    if: github.event_name == 'workflow_dispatch' || (github.head_ref == 'feature/mail-review-manual-gpt' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
