@@ -63,3 +63,19 @@ test('completion undo survives persisted mail state validation and restores only
  g.markDone(s,[s.records[0].id]);g.markDone(s,[s.records[1].id]);
  const saved=g.state(JSON.parse(JSON.stringify(s)),NOW);assert.equal(g.undoableDone(saved).length,1);assert.equal(g.undoDone(saved),1);assert.deepEqual(saved.records.map(x=>x.status),['done','pending']);
 });
+
+test('mail dashboard counts retained conversations, distinguishes waiting and ignores closed important mail',()=>{
+ const rows=[{status:'pending',priority:0},{status:'processing',priority:2},{status:'waiting',priority:1},{status:'done',priority:1},{status:'ignored',priority:4}];
+ const m=g.mailMetrics(rows);
+ assert.deepEqual(m.map(x=>x.value),['5 封','2 封','2 封','1 封','1 封','40%']);
+ assert.equal(m[2].alert,true);assert.equal(m[2].detail,'P0 1 封 · P1 1 封');
+ assert.equal(m[4].detail,'另有 1 封已忽略');
+ assert.equal(g.mailMetrics([])[5].value,'0%');
+});
+test('mail metrics reflect completion and undo immediately',()=>{
+ const s={records:[{id:'a',messageId:'aaaaaaaa',status:'pending',priority:1}]};
+ assert.equal(g.mailMetrics(s.records)[5].value,'0%');
+ g.markDone(s,['a']);assert.equal(g.mailMetrics(s.records)[5].value,'100%');
+ assert.equal(g.mailMetrics(s.records)[2].value,'0 封');
+ g.undoDone(s);assert.equal(g.mailMetrics(s.records)[5].value,'0%');
+});
