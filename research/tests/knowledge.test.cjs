@@ -49,7 +49,7 @@ assert.equal(s.deep,1);
 assert.equal(s.tracks.core,2);
 assert.equal(s.tracks.explore,1);
 assert.ok(K.prompts(p1,papers,"deep").includes("禁止虚构"));
-assert.ok(K.prompts(p1,papers,"relations").includes("待我确认"));
+assert.ok(K.prompts(p1,papers,"relations").includes("待确认候选"));
 assert.ok(!K.prompts(p1,papers,"relations").includes("Synthetic C"));
 let serial=0;
 const candidate={from:id1,to:id2,type:"理论机制",reason:"Synthetic relation",evidence:"Fixture section 2"};
