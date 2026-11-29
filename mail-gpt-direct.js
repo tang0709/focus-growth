@@ -314,8 +314,8 @@
    function showList(){list.replaceChildren();lowList.replaceChildren();const rows=visibleMail(sorted,filter,level,search);const count=bulkDoneIds(sorted,filter,level,search).length;bulk.hidden=level==='all';bulk.disabled=count===0;bulk.textContent='✓ 全部处理 · '+count;bulk.title='将当前筛选范围的 P'+level+' 邮件标记为已处理';bulk.setAttribute('aria-label',bulk.title+'，共 '+count+' 封');rows.filter(r=>r.priority<4).forEach(r=>card(list,r));const lower=rows.filter(r=>r.priority===4);title.textContent='低优先级邮件（'+lower.length+'）';lower.forEach(r=>card(lowList,r));if(!rows.length)make(list,'p','没有符合条件的邮件。','muted');}
    input.oninput=()=>{search=input.value;showList();};statuses.onchange=()=>{filter=statuses.value;showList();};levels.onchange=()=>{level=levels.value;showList();};showList();
   }
-  let histView='month',histDate=(()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:localZone,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day;})();
-  const histToday=histDate;
+  const histToday=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:localZone,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day;};
+  let histView='month',histDate=histToday();
   function renderHistory(parent){
    try{
     const s=get(),d=historyStats(s,histView,histDate,localZone),labels={day:'日',week:'周',month:'月',year:'年'};
@@ -327,7 +327,7 @@
     const shift=n=>{const x=new Date(histDate+'T00:00:00Z');if(histView==='day'||histView==='week')x.setUTCDate(x.getUTCDate()+n*(histView==='day'?1:7));else{const day=x.getUTCDate();x.setUTCDate(1);if(histView==='year')x.setUTCFullYear(x.getUTCFullYear()+n);else x.setUTCMonth(x.getUTCMonth()+n);const last=new Date(x);last.setUTCMonth(last.getUTCMonth()+1,0);x.setUTCDate(Math.min(day,last.getUTCDate()));}const k=utcDay(x);try{historyRange(histView,k);histDate=k;redraw();}catch{}};
     button(dates,'‹',()=>shift(-1));const pick=make(dates,'input');pick.type=histView==='year'?'number':histView==='month'?'month':'date';pick.value=histView==='year'?histDate.slice(0,4):histView==='month'?histDate.slice(0,7):histDate;if(histView==='year'){pick.min='1900';pick.max='9998';pick.style.width='90px';}pick.setAttribute('aria-label','邮件统计日期');
     pick.onchange=()=>{const k=histView==='year'?pick.value+'-01-01':histView==='month'?pick.value+'-01':pick.value;try{historyRange(histView,k);histDate=k;redraw();}catch{pick.value=histView==='year'?histDate.slice(0,4):histView==='month'?histDate.slice(0,7):histDate;}};
-    button(dates,'›',()=>shift(1));button(dates,'本'+labels[histView],()=>{histDate=histToday;redraw();});
+    button(dates,'›',()=>shift(1));button(dates,'本'+labels[histView],()=>{histDate=histToday();redraw();});
     make(controls,'h3',labels[histView]+'分析 · '+d.start+(d.end===d.start?'':' 至 '+d.end),'stats-range');
     const ms=make(parent,'div',null,'metrics stats-metrics');
     for(const [label,value,detail] of [['新增邮件会话',d.received+' 封','按首次已记录接收时间'],['本期处理',d.processed+' 封','另忽略 '+d.ignored+' 封'],['本期新增会话处理率',d.rate===null?'—':d.rate+'%','当前已处理或忽略'],['处理用时中位数',d.medianHours===null?'—':d.medianHours.toFixed(1)+' h',d.sampleCount+' 封有实际时间'],['生成任务',d.tasks+' 项','含会议任务，不含既有任务关联'],['新增会议排程',d.meetings+' 项','按导入创建时间']]){const el=make(ms,'div',null,'metric');make(el,'small',label);make(el,'strong',value);make(el,'small',detail);}
