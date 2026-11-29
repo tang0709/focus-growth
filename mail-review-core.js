@@ -1,0 +1,37 @@
+/* Focus Growth mail review: summary-only validation and read-only scheduling preview. */
+(function(root){
+function createMailCore(){
+ 'use strict';
+ const STATES=['pending','processing','waiting','done','ignored'];
+ const ID=/^[A-Za-z0-9_-]{1,100}$/;
+ function fail(){throw Error('invalid_mail_projection');}
+ function str(x,n,optional=false){if(optional&&x==null)return '';if(typeof x!=='string'||x.length>n||/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(x))fail();return x;}
+ function id(x){if(typeof x!=='string'||!ID.test(x))fail();return x;}
+ function time(x){if(typeof x!=='string'||!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?Z$/.test(x)||!Number.isFinite(Date.parse(x)))fail();return x;}
+ function tz(x){if(typeof x!=='string'||x.length>80)fail();try{new Intl.DateTimeFormat('en',{timeZone:x});return x;}catch{fail();}}
+ function priority(x){if(!Number.isInteger(x)||x<0||x>4)fail();return x;}
+ function record(r){
+  if(!r||typeof r!=='object')fail();
+  const o={id:id(r.id),messageId:id(r.messageId),subject:str(r.subject,240),sender:str(r.sender,200,true),summary:str(r.summary,500,true),receivedAt:time(r.receivedAt),priority:priority(r.priority),status:r.status,taskIds:[],event:null};
+  if(!STATES.includes(o.status))fail();
+  if(!Array.isArray(r.taskIds)||r.taskIds.length>50)fail();o.taskIds=[...new Set(r.taskIds.map(id))];
+  if(r.event!=null){const e=r.event;const start=time(e.startUtc),end=time(e.endUtc);if(Date.parse(end)<=Date.parse(start)||(Date.parse(end)-Date.parse(start))>7*86400000||!['confirmed','cancelled','tentative'].includes(e.status))fail();o.event={id:id(e.id),startUtc:start,endUtc:end,timeZone:tz(e.timeZone),status:e.status};}
+  return o;
+ }
+ function snapshot(s){if(!s||s.version!==1||!Array.isArray(s.records)||s.records.length>5000||!['idle','queued','running','failed','offline'].includes(s.runState))fail();const records=s.records.map(record);if(new Set(records.map(r=>r.id)).size!==records.length)fail();return {version:1,records,runState:s.runState,lastSuccess:s.lastSuccess==null?null:time(s.lastSuccess),nextRun:s.nextRun==null?null:time(s.nextRun),timeZone:tz(s.timeZone),revision:Number.isSafeInteger(s.revision)&&s.revision>=0?s.revision:fail()};}
+ function prune(records,now){const cutoff=Date.parse(time(now))-7*86400000;return records.map(record).filter(r=>!(r.priority===4&&r.taskIds.length===0&&!r.event&&Date.parse(r.receivedAt)<cutoff));}
+ function gmailLink(r){return 'https://mail.google.com/mail/u/0/#all/'+id(r.messageId);}
+ function localParts(utc,zone){const parts=new Intl.DateTimeFormat('en-CA',{timeZone:tz(zone),year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(time(utc)));const p=Object.fromEntries(parts.map(x=>[x.type,x.value]));return {date:p.year+'-'+p.month+'-'+p.day,start:Number(p.hour)*60+Number(p.minute)};}
+ function eventPreview(r,zone,plans=[]){
+  const e=record(r).event;if(!e||e.status!=='confirmed')return null;
+  const a=localParts(e.startUtc,zone),b=localParts(e.endUtc,zone),duration=(Date.parse(e.endUtc)-Date.parse(e.startUtc))/60000;
+  if(a.date!==b.date||!Number.isInteger(duration)||b.start-a.start!==duration)return {requiresReview:true,reason:'cross_midnight_or_dst',eventId:e.id};
+  const planId='mail-plan-'+e.id,taskId='mail-task-'+e.id;
+  const conflictIds=plans.filter(p=>p.id!==planId&&p.date===a.date&&a.start<p.start+p.duration&&a.start+duration>p.start).map(p=>p.id);
+  return {requiresReview:false,eventId:e.id,task:{id:taskId,name:r.subject,estimate:duration,projectId:null,parentId:null,date:a.date,goal:'normal',category:'邮件会议',priority:'',done:false,actual:null},plan:{id:planId,taskId,date:a.date,start:a.start,duration},conflictIds};
+ }
+ function isProtected(r){return ['pending','processing','waiting'].includes(r.status)&&r.priority<=1;}
+ return Object.freeze({record,snapshot,prune,gmailLink,eventPreview,isProtected,STATES:Object.freeze(STATES)});
+}
+const core=createMailCore(); if(typeof module==='object'&&module.exports)module.exports=core;else root.FocusGrowthMailCore=core;
+})(typeof globalThis!=='undefined'?globalThis:this);
