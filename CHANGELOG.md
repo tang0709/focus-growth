@@ -1,3 +1,10 @@
+## 2026-11-30 · Phase 3 research workspace (draft, not deployed)
+
+- Added local research questions, confirmed relationship network, research statistics and local Markdown report registry. Added atomic AI-proposed relation JSON import with duplicate skipping and manual confirmation.
+- Research card and question actions open the existing task editor with a deterministic source-linked task ID, suggested estimate and source note. Saving remains explicit; no automatic scheduling or timer start. Existing linked tasks reopen instead of being duplicated.
+- Local knowledge and report paths are excluded from both the public paper archive and Phase 2 private synchronization fields; no new native authorization or production writes.
+- Validation: 45 synthetic knowledge assertions and 3 stubbed task bridge checks passed; all affected JS and original inline scripts parsed. Actual Windows browser, task persistence, timer/drag-and-drop regression, PDF/report integration and production chain remain to be verified.
+
 ## 2026-11-30 · Research Windows sync candidate (Phase 2)
 
 - Add a separate Windows research companion, private authorization and signed research browser identity.
