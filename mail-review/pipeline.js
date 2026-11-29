@@ -19,10 +19,11 @@ async function transient(m,source){
  }await walk(m.payload,0);const raw=bodies.join('\n')||html.join('\n')||m.snippet||'';return {body:text(raw,12000),calendars,truncated:truncated||raw.length>12000};
 }
 function empty(zone){return {version:1,checkpoint:null,scan:null,dailyKey:null,privacy:{excludedSchool:0,excludedSensitive:0},feedback:{},details:{},summary:{version:1,revision:0,runState:'idle',lastSuccess:null,nextRun:null,timeZone:zone,records:[]}};}
-async function review({source,analyze,previous,workspace,now,timeZone,trigger='manual',requestId,answers={},gapRecoveryApproved=false}){
+async function review({source,analyze,previous,workspace,now,timeZone,trigger='manual',requestId,answers={},gapRecoveryApproved=false,manual=null}){
  guard(['manual','daily','retry'].includes(trigger)&&typeof requestId==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(requestId),'review_request_invalid');
  guard(workspace&&Array.isArray(workspace.tasks)&&Array.isArray(workspace.plans)&&Array.isArray(workspace.projects),'workspace_required');
- const state=clone(previous||empty(timeZone)),due=schedule(now,timeZone,state.dailyKey);core.snapshot(state.summary);
+ const state=clone(previous||empty(timeZone)),due=manual?{due:false,nextRun:null,dailyKey:null}:schedule(now,timeZone,state.dailyKey);core.snapshot(state.summary);
+ if(manual){guard(['prepare','apply'].includes(manual.mode)&&trigger==='manual','manual_mode_invalid');if(manual.mode==='apply'){guard(manual.scan&&Array.isArray(manual.scan.ids),'manual_scan_missing');if(!state.scan){state.privacy={excludedSchool:0,excludedSensitive:0};state.scan=clone(manual.scan);}else guard(JSON.stringify(state.scan)===JSON.stringify(manual.scan),'manual_scan_changed');}}
  if(trigger==='daily'&&!due.due&&!state.scan)return {skipped:true};
  if(!state.scan){state.privacy={excludedSchool:0,excludedSensitive:0};const collected=await source.collect(state.checkpoint,now);guard(!collected.requiresGapReview||gapRecoveryApproved===true,'gmail_gap_review_required');const ids=new Set(collected.candidateIds);for(const r of state.summary.records)if(['pending','processing','waiting'].includes(r.status))ids.add(r.messageId);
   if(source.getThread){const threads=new Set(state.summary.records.filter(r=>['pending','processing','waiting'].includes(r.status)).map(r=>state.details[r.id]?.threadId).filter(Boolean));for(const tid of threads){const thread=await source.getThread(tid);for(const m of thread.messages||[])ids.add(m.id);}}
@@ -32,9 +33,9 @@ async function review({source,analyze,previous,workspace,now,timeZone,trigger='m
  const batch=scan.ids.slice(scan.position,scan.position+20);const messages=[],mailMetadata=new Map(),calendars=new Map(),calendarReviews=new Set();
  for(const id of batch){let meta;try{meta=await source.getMessage(id,'metadata');}catch(e){if(e.status===404)continue;throw e;}
   const kind=gmail.classifyMessage(meta);if(kind==='exclude'||kind==='sent_evidence')continue;
-  let screen=screening(header(meta,'subject'),header(meta,'from'),meta.payload?.headers||[]);if(screen){state.privacy[screen==='school'?'excludedSchool':'excludedSensitive']++;continue;}
+  let screen=screening(header(meta,'subject'),header(meta,'from'),meta.payload?.headers||[],'',Boolean(manual));if(screen){state.privacy[screen==='school'?'excludedSchool':'excludedSensitive']++;continue;}
   const full=await source.getMessage(id,'full');guard(full.id===id,'gmail_message_identity');const temp=await transient(full,source);const subject=text(header(full,'subject'),240),sender=text(header(full,'from'),200),receivedAt=new Date(+full.internalDate).toISOString();
-  screen=screening(subject,sender,full.payload?.headers||[],temp.body);if(screen){state.privacy[screen==='school'?'excludedSchool':'excludedSensitive']++;continue;}
+  screen=screening(subject,sender,full.payload?.headers||[],temp.body,Boolean(manual));if(screen){state.privacy[screen==='school'?'excludedSchool':'excludedSensitive']++;continue;}
   if(temp.truncated)calendarReviews.add(id);
   mailMetadata.set(id,{subject,sender,receivedAt,threadId:full.threadId||id});
   if(temp.calendars.length===1){try{calendars.set(id,parseCalendar(temp.calendars[0]));}catch{calendarReviews.add(id);}}else if(temp.calendars.length>1)calendarReviews.add(id);
