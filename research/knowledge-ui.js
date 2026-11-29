@@ -1,12 +1,12 @@
 (function(root){
  "use strict";
- const K=root.FGResearchKnowledge,C=root.FGResearchCore;
- if(!K||!C)return;
+ const K=root.FGResearchKnowledge,C=root.FGResearchCore,R=root.FGResearchReportFiles;
+ if(!K||!C||!R)return;
  const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
  function btn(action,label,id){return '<button type="button" data-r-k-action="'+esc(action)+'"'+(id?' data-r-k-id="'+esc(id)+'"':'')+'>'+esc(label)+'</button>';}
  const options=(items,selected)=>items.map(([v,t])=>'<option value="'+esc(v)+'"'+(selected===v?' selected':'')+'>'+esc(t)+'</option>').join("");
  function create({state,save,render,copy,notify}){
-  let focus="",type="all",linkStatus="all";
+  let focus="",type="all",linkStatus="all",selectedFiles=[];
   const papers=()=>K.available(state().papers);
   const value=()=>state().knowledge;
   const label=p=>p.storyTitle||p.title;
@@ -43,8 +43,14 @@
    '<h3>关联记录</h3>'+(rows||'<p class="r-muted">暂无符合筛选条件的关联。</p>');
   }
   function reports(){
-   const rows=value().reports.map(r=>'<article class="r-k-row"><div><b>'+esc(title(r.paperId))+'</b><small>'+esc(r.createdAt.slice(0,10))+' · 本地报告路径（未验证文件存在）</small><code>'+esc(r.path)+'</code><p>'+esc(r.summary)+'</p></div><div class="r-k-actions">'+btn("copy-path","复制路径",r.id)+'</div></article>').join("");
-   return '<div class="r-intro"><div><h2>精读报告</h2><p>全文与 Markdown 由本地工具保存；这里仅登记本地路径与简要结论。网页不会读取或上传你的本地 PDF。</p></div></div>'+
+   const rows=value().reports.map(r=>'<article class="r-k-row"><div><b>'+esc(title(r.paperId))+'</b><small>'+
+    (r.verification?'Windows 路径记录 '+esc(new Date(r.verification.nativeCheckedAt).toLocaleString())+
+     ' · 网页内容已校验 '+esc(new Date(r.verification.browserCheckedAt).toLocaleString())+' · '+r.verification.figureCount+' 张图':
+     esc(r.createdAt.slice(0,10))+' · 手动登记 · 未校验文件')+'</small><code>'+esc(r.path)+'</code><p>'+esc(r.summary)+'</p></div><div class="r-k-actions">'+btn("copy-path","复制路径",r.id)+'</div></article>').join("");
+   return '<div class="r-intro"><div><h2>精读报告</h2><p>用本地工具保存 PDF、Markdown 和获准提取的原图。选择报告文件夹后，网页核对清单和文件哈希，保存路径与摘要。</p></div></div>'+
+    '<form data-r-k-form="report-bundle" class="r-k-form"><label>报告文件夹<input name="folder" type="file" webkitdirectory multiple data-r-k-folder></label>'+
+    (selectedFiles.length?'<small>本次已选择 '+selectedFiles.length+' 个文件</small>':"")+
+    '<button type="submit">核验并登记报告</button><small>再次选择同一文件夹可复核。移动文件夹后，先在 Windows 重新核验绝对路径。</small></form>'+
     form("report",'<label>论文'+selectPaper("paper")+'</label><label>已保存的 Windows Markdown 路径<input name="path" maxlength="1000" placeholder="C:\\Research\\report.md" required></label><label>简要结论及证据限制<textarea name="summary" maxlength="4000" required></textarea></label>')+
     (rows||'<p class="r-muted">尚未登记精读报告。通过论文卡片生成精读指令。</p>');
   }
@@ -86,7 +92,13 @@
     persist(K.setLink(v,id,statuses[a],new Date().toISOString()),"关联状态已更新。");
    }
   }
-  function submit(f){
+  async function submit(f){
+   if(f.dataset.rKForm==="report-bundle"){
+    const bundle=await R.verify(selectedFiles);
+    const checked=K.verifiedReport(value(),state().papers,bundle,crypto.randomUUID(),new Date().toISOString());
+    if(persist(checked,"已校验所选文件夹的报告、PDF 与原图，并登记 Windows 路径。")){selectedFiles=[];render();}
+    return;
+   }
    const data=new FormData(f),get=k=>String(data.get(k)||""),v=value(),now=new Date().toISOString(),id=crypto.randomUUID();
    let next, message="已保存到本机知识库；未同步至公开或私有仓库。";
    switch(f.dataset.rKForm){
@@ -101,6 +113,7 @@
    f.reset();notify(message);
   }
   function change(e){
+   if(e.hasAttribute("data-r-k-folder")){selectedFiles=Array.from(e.files);return;}
    if(e.dataset.rKQuestion){persist(K.setQuestion(value(),e.dataset.rKQuestion,e.value,new Date().toISOString()),"问题状态已保存。");return;}
    if(e.dataset.rKFilter==="focus")focus=e.value;
    if(e.dataset.rKFilter==="type")type=e.value;

@@ -304,7 +304,7 @@
   function render() {
     if (!mount) return;
     for (var form of mount.querySelectorAll("[data-r-k-form]")) {
-      knowledgeDrafts.set(form.dataset.rKForm, Array.from(form.elements).filter(el=>el.name).map(el=>[el.name,el.value]));
+      knowledgeDrafts.set(form.dataset.rKForm, Array.from(form.elements).filter(el=>el.name&&el.type!=="file").map(el=>[el.name,el.value]));
     }
     var drafts = new Map();
     for (var field of mount.querySelectorAll("[data-r-note], [data-r-answers] textarea")) {
@@ -615,8 +615,8 @@
     if (state.native.connected) nativeSync.cycle();
     return true;
   }
-  function knowledgeAction(action) {
-    try { return action(); } catch (err) { banner("科研知识库操作未完成：" + err.message); }
+  async function knowledgeAction(action) {
+    try { return await action(); } catch (err) { banner("科研知识库操作未完成：" + err.message); }
   }
   function handleClick(event) {
     var kb = event.target.closest("[data-r-k-action]");
@@ -868,6 +868,7 @@
     transaction(() => handleSubmit(event));
   });
   mount.addEventListener("change", function (event) {
+    if (event.target.matches("[data-r-k-folder]")) { knowledgeUI.change(event.target); return; }
     if (event.target.matches("[data-r-k-filter],[data-r-k-question]")) transaction(() => knowledgeAction(()=>knowledgeUI.change(event.target)));
     else if (event.target.matches("[data-r-status],[data-r-candidate]")) transaction(() => handleChange(event));
   });

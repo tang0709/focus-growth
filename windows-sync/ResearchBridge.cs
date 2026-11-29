@@ -26,7 +26,8 @@ public sealed class ResearchBridge:IDisposable {
   "/research/state","/research/stage","/research/sync","/research/resolve"};
  static readonly string[] Assets={"index.html","device-session.js","sync.js","preparation.js","mail-review.js",
   "mail-review-core.js","mail-gpt-direct.js","research/core.js","research/contract.js","research/sync.js",
-  "research/native-sync.js","research/app.js","research/style.css","research/data/config.json","research/data/papers.json"};
+  "research/native-sync.js","research/app.js","research/style.css","research/knowledge.js","research/knowledge-ui.js",
+  "research/report-files.js","research/data/config.json","research/data/papers.json"};
  public ResearchBridge(ResearchSync service,Pairing code,DeviceSessions identity,Func<bool> grant,
   Func<string,bool> confirm,string syntheticWeb=null){
   sync=service;pairing=code;devices=identity;scoped=grant;approve=confirm;web=syntheticWeb;

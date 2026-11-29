@@ -1,3 +1,10 @@
+## 2026-11-30 · Research Phase 3 local full-reading acceptance
+
+- Validate local Windows report bundles with a read-back path receipt and browser SHA-256 checks for the selected PDF, Markdown and figures.
+- Add a private local builder for lawful open-access or user-authorized PDFs and source-attributed figure crops.
+- Allow undo of edits in a provably unsubmitted browser queue while retaining existing protection for attempted or synchronized operations.
+- Verify linked paper and question tasks, timeline gestures, timers, relationships, statistics and the full research stack in Windows Chrome and Edge.
+
 ## 2026-11-30 · Phase 3 research workspace (draft, not deployed)
 
 - Added local research questions, confirmed relationship network, research statistics and local Markdown report registry. Added atomic AI-proposed relation JSON import with duplicate skipping and manual confirmation.
