@@ -13,3 +13,6 @@
 /node_modules/
 __pycache__/
 *.log
+client_secret*.json
+gmail-oauth.dat
+gmail-oauth.dat.bak

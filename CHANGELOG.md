@@ -207,3 +207,9 @@
 - Windows global activity monitoring and live AI backend remain future features.
 
 
+## Mail review V1 — native boundary and independent Gmail OAuth (unreleased)
+
+- Add separately scoped authenticated native mail routes, summary-only DPAPI transactions, feedback revision checks and request deduplication. The live provider and new private storage scope remain disabled.
+- Add a separate Gmail Desktop OAuth tool using readonly scope, PKCE, loopback state validation and encrypted refresh credentials. Browser-free refresh and profile-only connectivity checks read no messages and disclose no tokens.
+- Validation: original 20 Node tests, 14 native boundary checks and 11 OAuth security checks passed. This is a feature-branch milestone; scheduler, model isolation, transactional task integration and full end-to-end acceptance remain release gates. No production deployment.
+

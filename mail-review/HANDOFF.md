@@ -2,6 +2,10 @@
 
 ## Status
 
+### Native/OAuth progress (unreleased)
+
+See NATIVE-INTEGRATION.md and OAUTH.md. The native boundary and independent readonly Desktop OAuth are now implemented; original core modules remain unchanged. Synthetic checks: 20 original Node tests, 14 native checks, 11 OAuth checks. Authorized local profile-only connectivity and browser-free token refresh succeeded without reading messages. This does not establish live review, remote storage consent, institutional data-processing approval, model isolation, scheduled execution or complete product acceptance. Keep the review provider disabled and main unchanged until the remaining gates pass. No OAuth files or user records belong in this repository.
+
 This branch adds the web UI, narrow authenticated browser bridge, read-only Gmail candidate collector, deterministic scheduling and summary projection helpers, structured AI contract and synthetic tests. It does NOT yet run on the production Windows computer. No personal email data or secrets belong in this public repository. Do not merge/deploy as a finished feature until the native and privacy gates below pass.
 
 Files:
