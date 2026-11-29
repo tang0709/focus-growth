@@ -79,3 +79,27 @@ test('mail metrics reflect completion and undo immediately',()=>{
  assert.equal(g.mailMetrics(s.records)[2].value,'0 封');
  g.undoDone(s);assert.equal(g.mailMetrics(s.records)[5].value,'0%');
 });
+
+test('mail history retains old low priority records even after summaries expire',()=>{
+ const w=ws(),r=req(w),a={...item(),baselinePriority:4,tasks:[]};const original=g.stage(w,g.empty(),r,result(r,[a]),NOW).state;
+ const aged=g.state(original,'2026-12-20T00:00:00.000Z');assert.equal(aged.records.length,0);assert.equal(Object.keys(aged.history.entries).length,1);
+ const stats=g.historyStats(aged,'month','2026-11-30','Asia/Shanghai');assert.equal(stats.received,1);assert.equal(stats.counts[4],1);assert.equal(stats.statuses.ignored,1);
+});
+test('backfill never fabricates completion time or generated outputs',()=>{
+ const w=ws(),r=req(w),out=g.stage(w,g.empty(),r,result(r,[item()]),NOW).state;delete out.history;out.records[0].status='done';
+ const s=g.state(out,NOW),d=g.historyStats(s,'month','2026-11-30','Asia/Shanghai');assert.equal(d.statuses.done,1);assert.equal(d.unknown,1);assert.equal(d.closed,0);assert.equal(d.medianHours,null);assert.equal(d.tasks,0);
+});
+test('history closure tracking and undo restore only valid resolution stats',()=>{
+ const w=ws(),r=req(w),s=g.stage(w,g.empty(),r,result(r,[item()]),NOW).state;
+ const id=s.records[0].id;g.markDone(s,[id]);g.syncHistory(s,NOW,true);let d=g.historyStats(s,'month','2026-11-30','Asia/Shanghai');assert.equal(d.processed,1);assert.equal(d.rate,100);assert.equal(d.sampleCount,1);assert.ok(d.medianHours>=0);
+ g.undoDone(s);g.syncHistory(s,NOW,true);d=g.historyStats(s,'month','2026-11-30','Asia/Shanghai');assert.equal(d.closed,0);assert.equal(d.rate,0);assert.equal(d.tasks,1);
+});
+test('history counts a conversation once and retains oldest observed timestamp',()=>{
+ const w=ws(),r=req(w),a=item(),b={...a,messageId:'bbbbbbbb00000001',receivedAt:'2026-11-29T12:00:00.000Z'};const s=g.stage(w,g.empty(),r,result(r,[a,b]),NOW).state;
+ const d=g.historyStats(s,'month','2026-11-30','Asia/Shanghai');assert.equal(d.received,1);assert.equal(d.tasks,1);assert.equal(Object.values(s.history.entries)[0].firstAt,a.receivedAt);
+});
+test('period boundaries respect leap years, Monday weeks and local UTC offsets',()=>{
+ assert.deepEqual(g.historyRange('month','2028-02-12'),{start:'2028-02-01',end:'2028-02-29'});assert.deepEqual(g.historyRange('week','2026-11-30'),{start:'2026-11-30',end:'2026-12-06'});
+ const s={history:{entries:{aaaaaaaa:{firstAt:'2026-11-30T17:00:00.000Z',status:'done',priority:1,closedAt:'2026-12-01T00:00:00.000Z'}},outputs:{}}};
+ assert.equal(g.historyStats(s,'month','2026-11-30','Asia/Shanghai').received,0);const d=g.historyStats(s,'day','2026-12-01','Asia/Shanghai');assert.equal(d.received,1);assert.equal(d.buckets[1].received,1);assert.equal(d.buckets[8].closed,1);assert.equal(d.medianHours,7);
+});
