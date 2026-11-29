@@ -32,6 +32,53 @@
   if(r.confirmationOnly&&!Number.isInteger(feedback?.priority))r.priority=Math.min(4,r.priority+(r.routineSubscription?1:2));
   r.confirmationRuleVersion=1;
  }
+ function syncHistory(s,now,track=false){
+  if(s.history==null)s.history={version:1,startedAt:iso(now),entries:{},outputs:{}};
+  const h=s.history;need(h.version===1&&obj(h.entries)&&obj(h.outputs),'历史统计数据无效，未覆盖');iso(h.startedAt);
+  for(const [id,e] of Object.entries(h.entries)){gid(id);iso(e.firstAt);priority(e.priority);need(STATES.includes(e.status),'历史邮件状态无效');if(e.closedAt!==null)iso(e.closedAt);}
+  for(const [stamp,e] of Object.entries(h.outputs)){iso(stamp);integer(e.tasks,1000000);integer(e.meetings,1000000);}
+  for(const r of s.records){
+   const e=h.entries[r.threadId],closed=['done','ignored'].includes(r.status);
+   h.entries[r.threadId]={firstAt:e&&e.firstAt<r.receivedAt?e.firstAt:r.receivedAt,priority:r.priority,status:r.status,closedAt:closed?(e?.status===r.status?e.closedAt:track?iso(now):null):null};
+  }
+  return h;
+ }
+ function historyObserve(s,items){
+  for(const x of items){const e=s.history.entries[x.threadId];if(e&&x.receivedAt<e.firstAt)e.firstAt=x.receivedAt;}
+ }
+ function historyOutputs(s,now,tasks,meetings){
+  if(!tasks&&!meetings)return;const key=iso(now),e=s.history.outputs[key]||{tasks:0,meetings:0};s.history.outputs[key]={tasks:e.tasks+tasks,meetings:e.meetings+meetings};
+ }
+ const pad2=x=>String(x).padStart(2,'0');
+ const utcDay=x=>x.toISOString().slice(0,10);
+ function historyRange(view,date){
+  need(['day','week','month','year'].includes(view)&&/^\d{4}-\d\d-\d\d$/.test(date),'统计日期无效');
+  const d=new Date(date+'T00:00:00Z');need(Number.isFinite(+d)&&utcDay(d)===date&&date.slice(0,4)>='1900'&&date.slice(0,4)<='9998','统计日期无效');
+  const start=new Date(d),end=new Date(d);if(view==='week'){start.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);end.setTime(+start+6*DAY);}
+  if(view==='month'){start.setUTCDate(1);end.setUTCMonth(d.getUTCMonth()+1,0);}
+  if(view==='year'){start.setUTCMonth(0,1);end.setUTCMonth(11,31);}
+  return {start:utcDay(start),end:utcDay(end)};
+ }
+ function historyStats(s,view,date,timeZone){
+  const range=historyRange(view,date),fmt=new Intl.DateTimeFormat('en-CA',{timeZone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hourCycle:'h23'});
+  const local=stamp=>{const p=Object.fromEntries(fmt.formatToParts(new Date(stamp)).map(x=>[x.type,x.value]));return {day:p.year+'-'+p.month+'-'+p.day,hour:p.hour};};
+  const key=x=>view==='day'?x.day+'T'+x.hour:view==='year'?x.day.slice(0,7):x.day;
+  const within=x=>x.day>=range.start&&x.day<=range.end;
+  const buckets=[];
+  if(view==='day'){for(let h=0;h<24;h++)buckets.push({key:date+'T'+pad2(h),label:pad2(h)+':00',received:0,closed:0});}
+  else if(view==='year'){for(let m=1;m<=12;m++)buckets.push({key:date.slice(0,4)+'-'+pad2(m),label:m+'月',received:0,closed:0});}
+  else for(let d=new Date(range.start+'T00:00:00Z');utcDay(d)<=range.end;d.setUTCDate(d.getUTCDate()+1)){const k=utcDay(d);buckets.push({key:k,label:view==='week'?'周'+'日一二三四五六'[d.getUTCDay()]:String(d.getUTCDate()),received:0,closed:0});}
+  const map=new Map(buckets.map(b=>[b.key,b])),counts=[0,0,0,0,0],statuses={pending:0,processing:0,waiting:0,done:0,ignored:0},durations=[];
+  let received=0,closed=0,processed=0,ignored=0,unknown=0,tasks=0,meetings=0;
+  for(const e of Object.values(s.history?.entries||{})){
+   const first=local(e.firstAt);
+   if(within(first)){received++;counts[e.priority]++;statuses[e.status]++;map.get(key(first)).received++;if(['done','ignored'].includes(e.status)&&!e.closedAt)unknown++;}
+   if(e.closedAt){const end=local(e.closedAt);if(within(end)){closed++;map.get(key(end)).closed++;if(e.status==='done'){processed++;const hours=(Date.parse(e.closedAt)-Date.parse(e.firstAt))/3600000;if(hours>=0)durations.push(hours);}else if(e.status==='ignored')ignored++;}}
+  }
+  for(const [stamp,e] of Object.entries(s.history?.outputs||{}))if(within(local(stamp))){tasks+=e.tasks;meetings+=e.meetings;}
+  durations.sort((a,b)=>a-b);const n=durations.length,median=n?(durations[Math.floor((n-1)/2)]+durations[Math.floor(n/2)])/2:null;
+  return {...range,buckets,counts,statuses,received,closed,processed,ignored,unknown,tasks,meetings,medianHours:median,sampleCount:n,rate:received?Math.round(100*(statuses.done+statuses.ignored)/received):null};
+ }
  function mailMetrics(records){
   const total=records.length, pending=records.filter(r=>r.status==='pending'||r.status==='processing').length,waiting=records.filter(r=>r.status==='waiting').length,done=records.filter(r=>r.status==='done').length,ignored=records.filter(r=>r.status==='ignored').length;
   const active=records.filter(r=>!['done','ignored'].includes(r.status)),urgent=active.filter(r=>r.priority===0).length,important=active.filter(r=>r.priority===1).length;
@@ -84,6 +131,7 @@
   for(const [id,t] of Object.entries(s.seen)){gid(id);iso(t);}
   if(!Array.isArray(s.completionUndo))s.completionUndo=[];
   s.completionUndo=s.completionUndo.filter(e=>obj(e)&&typeof e.id==='string'&&typeof e.messageId==='string'&&['pending','processing','waiting'].includes(e.status)).slice(0,5000);
+  syncHistory(s,now);
   const cutoff=Date.parse(now)-7*DAY;
   s.records=s.records.filter(r=>!(r.priority===4&&!r.taskIds.length&&!r.event&&Date.parse(r.receivedAt)<cutoff));
   s.completionUndo=undoableDone(s);
@@ -171,7 +219,7 @@
    }else if(prior?.eventTitle)rec.eventTitle=prior.eventTitle;
    byThread.set(x.threadId,rec);
   }
-  s.records=[...byThread.values()];s.revision++;if(c.complete){s.lastSuccess=r.windowEnd;s.pendingWindow=null;}else s.pendingWindow={start:r.windowStart,end:r.windowEnd};
+  s.records=[...byThread.values()];syncHistory(s,now,true);historyObserve(s,items);historyOutputs(s,now,addedTasks.length,addedPlans.length);s.revision++;if(c.complete){s.lastSuccess=r.windowEnd;s.pendingWindow=null;}else s.pendingWindow={start:r.windowStart,end:r.windowEnd};
   return {workspace:next,state:state(s,now),addedTasks,addedPlans,warnings,coverage:c,reviewed:items.length};
  }
  function migrateLegacy(old,legacy,now){
@@ -207,7 +255,7 @@
    w.FocusGrowthNotifyTaskChange?.();
    try{renderMetrics();renderRight();renderCenter();renderFooter();renderTaskTimer();}catch(e){notice+=' · 已保存，请刷新界面。';}
   }
-  function change(fn,message='已保存。'){try{const s=get();fn(s);s.revision++;persist(db,s);req=null;preview=null;notice=message;}catch(e){notice=e.message;}draw();}
+  function change(fn,message='已保存。'){try{const s=get();fn(s);syncHistory(s,now(),true);s.revision++;persist(db,s);req=null;preview=null;notice=message;}catch(e){notice=e.message;}draw();}
   async function legacyImport(){
    if(typeof w.fgMailRequest!=='function'){notice='没有可读取的旧版同步服务，原数据未修改。';draw();return;}
    try{const raw=await w.fgMailRequest('state');const before=get(),result=migrateLegacy(before,raw,now());if(!result.imported){notice='没有新增的旧版邮件摘要。';draw();return;}if(!w.confirm('仅复制 '+result.imported+' 条旧版摘要到当前浏览器，不读取 Gmail、不创建任务、不删除旧数据。继续？'))return;need(get().revision===before.revision,'邮件记录已变化，请重试');persist(db,result.state);req=null;preview=null;notice='已保留旧版摘要，未修改原始记录。';}catch(e){notice='旧版摘要迁移未完成：'+e.message;}draw();
@@ -266,9 +314,35 @@
    function showList(){list.replaceChildren();lowList.replaceChildren();const rows=visibleMail(sorted,filter,level,search);const count=bulkDoneIds(sorted,filter,level,search).length;bulk.hidden=level==='all';bulk.disabled=count===0;bulk.textContent='✓ 全部处理 · '+count;bulk.title='将当前筛选范围的 P'+level+' 邮件标记为已处理';bulk.setAttribute('aria-label',bulk.title+'，共 '+count+' 封');rows.filter(r=>r.priority<4).forEach(r=>card(list,r));const lower=rows.filter(r=>r.priority===4);title.textContent='低优先级邮件（'+lower.length+'）';lower.forEach(r=>card(lowList,r));if(!rows.length)make(list,'p','没有符合条件的邮件。','muted');}
    input.oninput=()=>{search=input.value;showList();};statuses.onchange=()=>{filter=statuses.value;showList();};levels.onchange=()=>{level=levels.value;showList();};showList();
   }
-  w.FocusGrowthMailReview=Object.freeze({refresh:draw});doc.querySelector('[data-page="mail"]')?.addEventListener('click',draw);
+  const histToday=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:localZone,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day;};
+  let histView='month',histDate=histToday();
+  function renderHistory(parent){
+   try{
+    const s=get(),d=historyStats(s,histView,histDate,localZone),labels={day:'日',week:'周',month:'月',year:'年'};
+    const header=make(parent,'div',null,'panelhead');make(header,'h2','邮件统计分析');make(header,'small','当前浏览器 · '+localZone);
+    const controls=make(parent,'div',null,'sub');const bar=make(controls,'div',null,'headrow');const seg=make(bar,'div',null,'seg');
+    const redraw=()=>{renderStats();};
+    for(const [k,v] of Object.entries(labels))button(seg,v+'分析',()=>{histView=k;redraw();},histView===k?'active':'');
+    const dates=make(bar,'div',null,'headrow');
+    const shift=n=>{const x=new Date(histDate+'T00:00:00Z');if(histView==='day'||histView==='week')x.setUTCDate(x.getUTCDate()+n*(histView==='day'?1:7));else{const day=x.getUTCDate();x.setUTCDate(1);if(histView==='year')x.setUTCFullYear(x.getUTCFullYear()+n);else x.setUTCMonth(x.getUTCMonth()+n);const last=new Date(x);last.setUTCMonth(last.getUTCMonth()+1,0);x.setUTCDate(Math.min(day,last.getUTCDate()));}const k=utcDay(x);try{historyRange(histView,k);histDate=k;redraw();}catch{}};
+    button(dates,'‹',()=>shift(-1));const pick=make(dates,'input');pick.type=histView==='year'?'number':histView==='month'?'month':'date';pick.value=histView==='year'?histDate.slice(0,4):histView==='month'?histDate.slice(0,7):histDate;if(histView==='year'){pick.min='1900';pick.max='9998';pick.style.width='90px';}pick.setAttribute('aria-label','邮件统计日期');
+    pick.onchange=()=>{const k=histView==='year'?pick.value+'-01-01':histView==='month'?pick.value+'-01':pick.value;try{historyRange(histView,k);histDate=k;redraw();}catch{pick.value=histView==='year'?histDate.slice(0,4):histView==='month'?histDate.slice(0,7):histDate;}};
+    button(dates,'›',()=>shift(1));button(dates,'本'+labels[histView],()=>{histDate=histToday();redraw();});
+    make(controls,'h3',labels[histView]+'分析 · '+d.start+(d.end===d.start?'':' 至 '+d.end),'stats-range');
+    const ms=make(parent,'div',null,'metrics stats-metrics');
+    for(const [label,value,detail] of [['新增邮件会话',d.received+' 封','按首次已记录接收时间'],['本期处理',d.processed+' 封','另忽略 '+d.ignored+' 封'],['本期新增会话处理率',d.rate===null?'—':d.rate+'%','当前已处理或忽略'],['处理用时中位数',d.medianHours===null?'—':d.medianHours.toFixed(1)+' h',d.sampleCount+' 封有实际时间'],['生成任务',d.tasks+' 项','含会议任务，不含既有任务关联'],['新增会议排程',d.meetings+' 项','按导入创建时间']]){const el=make(ms,'div',null,'metric');make(el,'small',label);make(el,'strong',value);make(el,'small',detail);}
+    const trend=make(parent,'div',null,'sub');make(trend,'h3','邮件接收与处理趋势');const legend=make(trend,'div',null,'mail-history-legend');make(legend,'span','新增会话','mail-history-in');make(legend,'span','已处理或忽略','mail-history-out');const scroll=make(trend,'div',null,'stats-chart-scroll'),chart=make(scroll,'div',null,'mail-history-chart');chart.style.gridTemplateColumns='repeat('+d.buckets.length+', minmax(34px,1fr))';const max=Math.max(1,...d.buckets.flatMap(x=>[x.received,x.closed]));
+    for(const b of d.buckets){const cell=make(chart,'div',null,'mail-history-cell');cell.title=b.key+' · 新增 '+b.received+' · 结束 '+b.closed;const values=make(cell,'div',null,'mail-history-bars');for(const [n,cls] of [[b.received,'in'],[b.closed,'out']]){const col=make(values,'div',null,'mail-history-col');const fill=make(col,'i',null,cls);fill.style.height=(n/max*100)+'%';if(n)make(fill,'span',String(n));}make(cell,'small',b.label);}
+    make(trend,'small','处理趋势按最近一次有效结束时间统计，撤回或重新打开会话后相应调整；旧记录无处理日期时不补造。');
+    const dist=make(parent,'div',null,'sub');make(dist,'h3','本期新增会话 · 优先级分布');const colors=['#b94a48','#d39a46','#427bc3','#8ba5c0','#b9c3ce'];for(let i=0;i<5;i++){const row=make(dist,'div',null,'goalrow');make(row,'span','P'+i);const t=make(row,'div',null,'track');t.style.flex='1';const b=make(t,'i');b.style.width=(d.received?d.counts[i]/d.received*100:0)+'%';b.style.background=colors[i];make(row,'span',d.counts[i]+' 封');}
+    const status=make(parent,'div',null,'sub');make(status,'h3','本期新增会话 · 当前处理状态');for(const [k,label] of Object.entries(names)){const row=make(status,'div',null,'goalrow');make(row,'span',label);const t=make(row,'div',null,'track');t.style.flex='1';make(t,'i').style.width=(d.received?d.statuses[k]/d.received*100:0)+'%';make(row,'span',d.statuses[k]+' 封');}
+    make(parent,'p','历史跟踪启用：'+date(s.history.startedAt)+'。仅统计本工作台已审核并记录的邮件会话，不是 Gmail 完整收件量。此前已清理的摘要无法恢复；所选接收周期有 '+d.unknown+' 封已结束但无处理时间。历史生成任务/排程只统计新版本启用后的实际新增记录。','notice');
+   }catch(e){make(parent,'p','邮件统计不可用：'+e.message,'notice');}
+  }
+  w.FocusGrowthMailReview=Object.freeze({refresh:draw,renderHistory});doc.querySelector('[data-page="mail"]')?.addEventListener('click',draw);
   w.addEventListener('fg-task-edit',e=>{const r=get().records.find(x=>x.taskIds.includes(e.detail?.id)),target=doc.querySelector('#modalRoot .modal');if(r&&target){const link=make(target,'a','查看关联邮件：'+r.subject);link.href=core.gmailLink(r);link.target='_blank';link.rel='noopener noreferrer';}});
+  if(db.mailGptDirect&&!db.mailGptDirect.history){try{const migrated=get();persist(db,migrated);}catch(e){notice='历史统计尚未保存：'+e.message;}}
   draw();
  }
- return Object.freeze({empty,state,request,stage,migrateLegacy,prompt,mount,mailMetrics,visibleMail,bulkDoneIds,markDone,undoableDone,undoDone,setMailStatus});
+ return Object.freeze({empty,state,request,stage,migrateLegacy,prompt,mount,historyRange,historyStats,syncHistory,mailMetrics,visibleMail,bulkDoneIds,markDone,undoableDone,undoDone,setMailStatus});
 });
