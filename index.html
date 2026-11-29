@@ -251,9 +251,63 @@ function dayTasks(){let ids=new Set(db.plans.filter(p=>p.date===day).map(p=>p.ta
 function optionalInstanceId(t,d){return 'daily-'+t.id+'-'+d}
 function createDailyOptional(id){let t=task(id);if(!t||!isOptionalTemplate(t)||t.done||day<today())return;let key=optionalInstanceId(t,day);if(key.length>120)return toast('模板 ID 过长');if(task(key))return toast('该日附加任务已存在');db.tasks.push({id:key,projectId:t.projectId,parentId:null,name:t.name,estimate:t.estimate,date:day,goal:'normal',category:'每日可选任务',priority:t.priority,done:false,actual:null});render();toast('已添加可选附加任务；不影响核心目标')}
 function dailyOptionalHTML(){let ts=db.tasks.filter(t=>isOptionalTemplate(t)&&!t.done);let selected=completedTasksLast(db.tasks.filter(t=>t.category==='每日可选任务'&&t.date===day));if(!ts.length&&!selected.length)return '';return `<div class="sub"><h3>每日可选附加任务</h3><p class="muted">有余力再做，不计入核心目标或长期项目完成率。</p>${ts.map(t=>{let instance=task(optionalInstanceId(t,day));return instance?'':`<div class="goalrow"><span>${esc(t.name)} · ${t.estimate}m</span>${day>=today()? `<button class="small" onclick="createDailyOptional('${safeId(t.id)}')">加入当日</button>`:'<small>未安排</small>'}</div>`}).join('')}${selected.map(t=>taskHTML(t,0)).join('')}</div>`}
-function getColor(s){return `var(--${zones[s]&&s!=='unknown'?s:'activate'})`}function applyTheme(){const legacy={bg:'#edf3f8',accent:'#607fe0'},outlook={bg:'#f3f2f1',accent:'#0078d4'};Object.entries(legacy).forEach(([k,v])=>{if(db.theme?.[k]===v)db.theme[k]=outlook[k]});Object.entries(db.theme||{}).forEach(([k,v])=>{if(/^#[\da-f]{6}$/i.test(v)&&['bg','accent','focus','noise','activate','repair'].includes(k))document.documentElement.style.setProperty('--'+k,v)})}function render(){normalizeTimer();reconcileRetrospectiveEstimates(db);recoverRecentCompletionPlan(db);applyTheme();renderMetrics();renderLeft();renderRight();renderCenter();renderFooter();renderTaskTimer();renderPage();$('demoBadge').textContent=db.demo?'示例数据':'正式使用';save()}
+function getColor(s){return `var(--${zones[s]&&s!=='unknown'?s:'activate'})`}function applyTheme(){const legacy={bg:'#edf3f8',accent:'#607fe0'},outlook={bg:'#f3f2f1',accent:'#0078d4'};Object.entries(legacy).forEach(([k,v])=>{if(db.theme?.[k]===v)db.theme[k]=outlook[k]});Object.entries(db.theme||{}).forEach(([k,v])=>{if(/^#[\da-f]{6}$/i.test(v)&&['bg','accent','focus','noise','activate','repair'].includes(k))document.documentElement.style.setProperty('--'+k,v)})}function render(){normalizeTimer();reconcileRetrospectiveEstimates(db);recoverRecentCompletionPlan(db);reconcileLongProjectArchive();applyTheme();renderMetrics();renderLeft();renderRight();renderCenter();renderFooter();renderTaskTimer();renderPage();$('demoBadge').textContent=db.demo?'示例数据':'正式使用';save()}
+
+function isCompletedLongProject(p){
+ const a=progress(p);
+ return a.n>0&&a.k===a.n
+}
+function reconcileLongProjectArchive(){
+ // If new mandatory work appears, restore the project to active lists immediately.
+ // This user-facing setting is kept local and is excluded from the Windows cloud project projection.
+ for(const p of db.projects)if(p.archivedAt&&!isCompletedLongProject(p))delete p.archivedAt
+}
+function archivedLongProjects(){return db.projects.filter(p=>!!p.archivedAt)}
+let longProjectArchiveOpen=false;
+function toggleLongProjectArchive(){longProjectArchiveOpen=!longProjectArchiveOpen;renderProjects()}
+function archiveLongProject(id){
+ const p=project(id);
+ if(!p||p.archivedAt||!isCompletedLongProject(p))return toast('仅可归档全部必要任务已完成的长期项目');
+ try{window.FocusGrowthStorageGuard?.before()}catch{return toast('页面数据已变化，请刷新重试')}
+ undoCapture();
+ p.archivedAt=new Date().toISOString();
+ db.history.push({type:'long-project-archived',projectId:id,time:p.archivedAt});
+ render();
+ toast('长期项目已归档，任务、工时及历史均保留')
+}
+function restoreLongProject(id){
+ const p=project(id);
+ if(!p||!p.archivedAt)return toast('该项目当前未归档');
+ try{window.FocusGrowthStorageGuard?.before()}catch{return toast('页面数据已变化，请刷新重试')}
+ undoCapture();
+ delete p.archivedAt;
+ db.history.push({type:'long-project-restored',projectId:id,time:new Date().toISOString()});
+ render();
+ toast('长期项目已恢复，原有完成状态不变')
+}
+function longProjectArchiveButton(p){
+ return isCompletedLongProject(p)&&!p.archivedAt?
+  '<button type="button" class="small" data-id="'+safeId(p.id)+'" onclick="archiveLongProject(this.dataset.id)" title="归档已完成的长期项目，不删除任务或工时">归档</button> ':''
+}
+function longProjectArchiveControlHTML(){
+ const archived=archivedLongProjects();
+ const hiddenDone=db.projects.filter(p=>!p.archivedAt&&isCompletedLongProject(p)&&!visibleLongProjects().some(v=>v.id===p.id));
+ const button='<button type="button" class="small" onclick="toggleLongProjectArchive()" aria-expanded="'+longProjectArchiveOpen+'">'+
+  (longProjectArchiveOpen?'收起项目归档':'查看项目归档')+' ('+archived.length+')</button>';
+ if(!longProjectArchiveOpen)return '<div class="sectiongap">'+button+'</div>';
+ const archivedRows=archived.map(p=>'<div class="archive-row"><div><b>'+esc(p.name)+'</b><small>全部完成 · 归档于 '+
+  esc(String(p.archivedAt).slice(0,10))+'</small></div><button type="button" class="small" data-id="'+safeId(p.id)+
+  '" onclick="restoreLongProject(this.dataset.id)">恢复</button></div>').join('');
+ const hiddenRows=hiddenDone.map(p=>'<div class="archive-row"><div><b>'+esc(p.name)+
+  '</b><small>较早完成，自动隐藏 · 尚未归档</small></div>'+longProjectArchiveButton(p)+'</div>').join('');
+ return '<div class="sub sectiongap">'+button+
+  '<p class="muted">归档仅隐藏项目，不删除任务、排程或实际工时。可随时恢复。归档状态保存在本机工作台数据中，暂不属于现有 Windows 云同步字段。</p>'+
+  '<h3>已归档 · '+archived.length+'</h3>'+(archivedRows||'<div class="empty">暂无已归档长期项目</div>')+
+  (hiddenDone.length?'<h3 class="sectiongap">已完成但未归档 · '+hiddenDone.length+'</h3>'+hiddenRows:'')+'</div>'
+}
+
 function visibleLongProjects(){
- return db.projects.filter(p=>{const a=progress(p);if(!a.n||a.k<a.n)return true;
+ return db.projects.filter(p=>{if(p.archivedAt)return false;const a=progress(p);if(!a.n||a.k<a.n)return true;
  const leaves=db.tasks.filter(t=>t.projectId===p.id&&!isOptionalTask(t)&&!db.tasks.some(c=>c.parentId===t.id));
  return leaves.some(t=>{const stamp=Date.parse(t.completedAt||'');return Number.isFinite(stamp)&&dateKey(new Date(stamp))===today()})
  })
@@ -392,7 +446,7 @@ function renderArchiveList(){let el=$('archiveList');if(el)el.innerHTML=archiveL
 function openTaskArchive(){
  archiveSearch='';modal('已归档任务',`<p class="muted">归档只隐藏任务拆解列表中的已完成任务，不删除数据、不改变计划、工时或项目完成率。归档设置保存在当前浏览器。</p><div class="headrow sectiongap" style="justify-content:space-between"><b id="archiveCount">${archivedTasks().length} 项已归档</b><button id="restoreAllArchive" class="small" onclick="restoreAllArchivedTasks()">全部恢复</button></div><input placeholder="搜索归档任务或项目..." style="width:100%;margin-top:8px" value="" oninput="archiveSearch=this.value;renderArchiveList()"><div id="archiveList"></div>`);renderArchiveList()
 }
-function renderRight(){reconcileTaskArchive();let groups=[...db.projects.map(p=>({id:p.id,name:p.name})),{id:null,name:'独立任务'}], filter=t=>!search||t.name.toLowerCase().includes(search.toLowerCase());$('right').innerHTML=`<div class="task-fixed-header"><div class="panelhead"><h2>任务拆解</h2><button class="small primary" onclick="editTask()">＋ 新建</button></div><input placeholder="搜索任务..." style="width:100%" value="${esc(search)}" oninput="search=this.value;renderTreeOnly()"><div class="archive-toolbar"><button class="small" onclick="archiveCompletedTasks()" ${archiveCandidates().length?'':'disabled'}>归档已完成</button><button class="small" onclick="openTaskArchive()">已归档 (${archivedTasks().length})</button></div></div><div id="tree">${treeHTML(groups,filter)}</div><button style="width:100%" onclick="toggleAI(true)">AI 辅助拆解 / 通过对话更新</button>`}
+function renderRight(){reconcileTaskArchive();let groups=[...db.projects.filter(p=>!p.archivedAt).map(p=>({id:p.id,name:p.name})),{id:null,name:'独立任务'}], filter=t=>!search||t.name.toLowerCase().includes(search.toLowerCase());$('right').innerHTML=`<div class="task-fixed-header"><div class="panelhead"><h2>任务拆解</h2><button class="small primary" onclick="editTask()">＋ 新建</button></div><input placeholder="搜索任务..." style="width:100%" value="${esc(search)}" oninput="search=this.value;renderTreeOnly()"><div class="archive-toolbar"><button class="small" onclick="archiveCompletedTasks()" ${archiveCandidates().length?'':'disabled'}>归档已完成</button><button class="small" onclick="openTaskArchive()">已归档 (${archivedTasks().length})</button></div></div><div id="tree">${treeHTML(groups,filter)}</div><button style="width:100%" onclick="toggleAI(true)">AI 辅助拆解 / 通过对话更新</button>`}
 
 const PROJECT_ORDER_KEY=STORE+'-project-display-order';
 let projectDisplayOrder=[];
@@ -457,7 +511,7 @@ function treeHTML(groups,filter){
  return `<div class="tasktree"><div class="group"><button type="button" class="group-toggle" id="group-toggle-${safeId(key)}" aria-expanded="${!closed}" aria-controls="group-content-${safeId(key)}" title="${p?'单击展开或收起 · 双击名称重命名':(closed?'展开':'收起')+'任务'}" onclick="toggleProjectGroup('${safeId(key)}')" ${p?`ondblclick="if(event.target.closest('.group-name'))editProjectName('${safeId(g.id)}')" onkeydown="if(event.key==='F2'){event.preventDefault();editProjectName('${safeId(g.id)}')}"`:''}><span class="group-arrow" aria-hidden="true" title="${closed?'展开':'收起'}项目">${closed?'▸':'▾'}</span><span class="group-name">${esc(g.name)}</span></button>${p?`<small>${progress(p).k}/${progress(p).n}</small>`:''}${p?projectOrderControls(g.id,order):''}<button type="button" class="project-add-btn" title="新增任务" aria-label="新增任务" onclick="editTask(null,${g.id?"'"+safeId(g.id)+"'":"null"})">＋</button></div><div id="group-content-${safeId(key)}"${closed?' hidden':''}>${html||'<div class="empty">暂无未归档任务</div>'}</div></div>`
  }).join('')||'<div class="empty">添加第一个任务</div>'
 }
-function renderTreeOnly(){$('tree').innerHTML=treeHTML([...db.projects.map(p=>({id:p.id,name:p.name})),{id:null,name:'独立任务'}],t=>!search||t.name.toLowerCase().includes(search.toLowerCase()))}
+function renderTreeOnly(){$('tree').innerHTML=treeHTML([...db.projects.filter(p=>!p.archivedAt).map(p=>({id:p.id,name:p.name})),{id:null,name:'独立任务'}],t=>!search||t.name.toLowerCase().includes(search.toLowerCase()))}
 function taskHTML(t,depth,branch=false){let leaf=!db.tasks.some(c=>c.parentId===t.id),closed=collapsedTaskBranches.has(t.id);return `<div class="taskrow ${t.done?'done':''}" style="padding-left:${3+Math.min(depth,8)*14}px" data-active="${db.currentTask===t.id}" draggable="${leaf&&!t.done}" ondragstart="dragTask(event,'${safeId(t.id)}')">${branch?`<button type="button" class="task-branch-toggle" id="task-toggle-${safeId(t.id)}" aria-expanded="${!closed}" aria-controls="task-children-${safeId(t.id)}" title="${closed?'展开子任务':'收起子任务'}" aria-label="${closed?'展开子任务':'收起子任务'}" onclick="toggleTaskBranch('${safeId(t.id)}')">${closed?'▸':'▾'}</button>`:`<span class="grip${leaf?'':' task-marker-empty'}" aria-hidden="true">${leaf?'⋮⋮':''}</span>`}<input type="checkbox" ${t.done?'checked':''} onchange="completeTask('${safeId(t.id)}',this.checked)"><span class="name" onclick="editTask('${safeId(t.id)}')" style="cursor:pointer">${esc(t.name)}${db.currentTask===t.id?'<small> · 当前</small>':''}</span><small>${t.estimate}m</small><button class="runbtn ${db.currentTask===t.id?'timerchosen':''}" title="开始或暂停任务实时计时" onclick="setCurrent('${safeId(t.id)}')" ${t.done?'disabled':''}>${db.currentTask===t.id&&db.taskTimer?.taskId===t.id?'Ⅱ':'▷'}</button></div>`}function setCurrent(id){if(!task(id)||task(id).done)return;if(db.currentTask===id&&db.taskTimer?.taskId===id){pauseTaskTimer();return}if(!beginTaskTimer(id))return;if(!db.pin)collapsed=true;render();toast('任务计时已开始：'+task(id).name)}
 function normalizeTimer(){let r=db.taskTimer;if(r&&(!task(r.taskId)||task(r.taskId).done||r.taskId!==db.currentTask||!Number.isFinite(r.startedAt)||r.startedAt<0)){db.taskTimer=null}if(db.currentTask&&!task(db.currentTask))db.currentTask=null}
 function elapsedTaskMs(id,now=Date.now()){let t=task(id);let base=Number.isFinite(t?.timerMs)&&t.timerMs>=0?t.timerMs:0;let r=db.taskTimer;return base+(r?.taskId===id&&Number.isFinite(r.startedAt)?Math.max(0,now-r.startedAt):0)}
@@ -1419,7 +1473,7 @@ function editProjectName(id){
 }
 function editProject(id){let p=project(id)||{name:'',deadline:'',priority:'',weeklyMin:0};modal(id?'编辑长期项目':'建立长期项目',field('项目名称',input('pn',p.name))+field('截止日期（可选）',input('pdue',p.deadline,'date'))+field('优先级（可选）',select('pp',['','重要且紧急','重要但不紧急','紧急但不重要','不重要且不紧急'].map(v=>option(v,v||'未分类',p.priority)).join('')))+field('每周最低投入（分钟，0为不限制）',input('pw',p.weeklyMin,'number','min="0"'))+actions(`saveProject(${id?"'"+safeId(id)+"'":'null'})`))}function saveProject(id,nameOnly=false){if(!val('pn').trim())return toast('请输入项目名称');if(nameOnly){const p=project(id);if(!p)return toast('项目已不存在，请刷新后重试');if(val('pn').trim().length>200)return toast('项目名称不能超过200字');try{window.FocusGrowthStorageGuard?.before()}catch{return toast('页面数据已变化，请刷新重试')}p.name=val('pn').trim();closeModal();render();return}let p=project(id)||{id:uid()};Object.assign(p,{name:val('pn').trim(),deadline:val('pdue'),priority:val('pp'),weeklyMin:Math.max(0,Number(val('pw'))||0)});if(!id)db.projects.push(p);closeModal();render()}
 function renderPage(){$('metrics').hidden=page==='mail'||(page==='stats'&&statsMode==='mail'&&!!window.FocusGrowthMailReview?.renderHistory);$('metricDetails').hidden=$('metrics').hidden||metricOpen<0;$('mailMetrics').hidden=page!=='mail'||!window.FocusGrowthDirectMail;const mailHome=$('fg-mail-home');if(mailHome)mailHome.style.display=page==='work'?'':'none';for(let p of ['work','projects','stats','settings','mail']){if(p==='work')$(p).style.display=page===p?'grid':'none';else $(p).classList.toggle('show',page===p)}document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===page));if(page==='projects')renderProjects();if(page==='stats')renderStats();if(page==='settings')renderSettings()}
-function renderProjects(){$('projects').innerHTML=`<div class="panelhead"><h2>长期任务追踪</h2><button class="primary" onclick="editProject()">＋ 新建项目</button></div><div class="notice">此版本可手动维护目标、优先级与任务。跨项目智能重规划通过对话更新，暂未连接外部 AI API。</div>${visibleLongProjects().map(p=>{let a=progress(p),remaining=db.tasks.filter(t=>!isOptionalTask(t)&&t.projectId===p.id&&!t.done&&!db.tasks.some(c=>c.parentId===t.id)).reduce((s,t)=>s+t.estimate,0),days=p.deadline?Math.max(0,Math.round((dt(p.deadline)-dt(today()))/864e5)+1):null;return `<div class="projectcard"><header><b>${esc(p.name)}</b><div><button class="small" onclick="editProject('${safeId(p.id)}')">编辑</button> <button class="small" onclick="editTask(null,'${safeId(p.id)}')">＋ 任务</button></div></header><p class="muted">截止：${esc(p.deadline||'未设置')} · ${esc(p.priority||'未分类')} · 每周保护 ${p.weeklyMin||0} 分钟</p><div class="track" style="margin:10px 0"><i style="width:${a.n?a.k/a.n*100:0}%"></i></div><div class="headrow"><span>${a.k}/${a.n} 项完成</span><span class="muted">预计剩余 ${fmt(remaining)}</span>${days!==null?`<span class="muted">剩余 ${days} 天 · 均需 ${days?Math.ceil(remaining/days):remaining}m/天</span>`:''}${days===0&&remaining?'<span class="danger">已逾期</span>':''}</div></div>`}).join('')||'<div class="empty">暂无长期项目</div>'}<button onclick="openSync()">通过对话制定或调整长期规划</button>`}
+function renderProjects(){$('projects').innerHTML=`<div class="panelhead"><h2>长期任务追踪</h2><button class="primary" onclick="editProject()">＋ 新建项目</button></div><div class="notice">此版本可手动维护目标、优先级与任务。跨项目智能重规划通过对话更新，暂未连接外部 AI API。</div>${visibleLongProjects().map(p=>{let a=progress(p),remaining=db.tasks.filter(t=>!isOptionalTask(t)&&t.projectId===p.id&&!t.done&&!db.tasks.some(c=>c.parentId===t.id)).reduce((s,t)=>s+t.estimate,0),days=p.deadline?Math.max(0,Math.round((dt(p.deadline)-dt(today()))/864e5)+1):null;return `<div class="projectcard"><header><b>${esc(p.name)}</b><div>${longProjectArchiveButton(p)}<button class="small" onclick="editProject('${safeId(p.id)}')">编辑</button> <button class="small" onclick="editTask(null,'${safeId(p.id)}')">＋ 任务</button></div></header><p class="muted">截止：${esc(p.deadline||'未设置')} · ${esc(p.priority||'未分类')} · 每周保护 ${p.weeklyMin||0} 分钟</p><div class="track" style="margin:10px 0"><i style="width:${a.n?a.k/a.n*100:0}%"></i></div><div class="headrow"><span>${a.k}/${a.n} 项完成</span><span class="muted">预计剩余 ${fmt(remaining)}</span>${days!==null?`<span class="muted">剩余 ${days} 天 · 均需 ${days?Math.ceil(remaining/days):remaining}m/天</span>`:''}${days===0&&remaining?'<span class="danger">已逾期</span>':''}</div></div>`}).join('')||'<div class="empty">暂无长期项目</div>'}${longProjectArchiveControlHTML()}<button onclick="openSync()">通过对话制定或调整长期规划</button>`}
 
 const STATS_VIEW_KEY=STORE+'-stats-period-view';
 let statsView='month',statsDate=today(),statsMode='work';
