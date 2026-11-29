@@ -1,3 +1,7 @@
+## 智能邮件审核候选版（尚未正式部署）
+
+本机流水线、隔离虚构端到端及回归已通过；首次真实邮箱审核仍待明确批准，正式邮件功能默认关闭。参阅 ../mail-review/LOCAL-RUNBOOK.md；用 build-mail.ps1 构建，保持原有任务同步授权/数据。跨设备按用户选择暂缓。新的 --authorize-mail 必须保留独立原生确认，不能由网页签发；Gmail OAuth 不等于邮件云处理授权。
+
 # Focus & Growth V0.4 — trusted Windows companion
 
 ## Local input-activity monitoring (source update, rebuild required)

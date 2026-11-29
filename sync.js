@@ -61,7 +61,7 @@
  }
  function show(){const badge=document.getElementById('fg-sync-status');if(badge)badge.textContent=`V0.4 ${TEST?'虚拟同步':'正式同步'} · ${status}`;const info=document.getElementById('fg-sync-info');if(info)info.textContent=`${status}${error?' · '+error:''}\n最近成功：${last||'尚无'}${conflicts.length?'\n冲突字段：'+conflicts.join('、'):''}${window.FocusGrowthDeviceSession?.info()?'\n'+FocusGrowthDeviceSession.warning():''}`;}
  async function rawRequest(path,body) {
-  const controller=new AbortController(), timeout=setTimeout(()=>controller.abort(),70000);
+  const controller=new AbortController(), timeout=setTimeout(()=>controller.abort(),path.startsWith('/v1/mail/manual-')?300000:70000);
   try {const response=await fetch(API+path,{method:body===undefined?'GET':'POST',headers:{'X-FG-Client':'1',...(body===undefined?{}:{'Content-Type':'application/json'}),...(session?{Authorization:'Bearer '+session}:{})},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:controller.signal,cache:'no-store',credentials:'omit',redirect:'error'});
    let result;try{result=await response.json();}catch{throw Error('invalid_service_response');}
    if(!response.ok){if(response.status===401){session='';enabled=false;status='等待授权';}throw Error(result.error||'service_error');}return result;
@@ -110,7 +110,7 @@
   finally{busy=false;show();}
  }
  function dirty(){if(applying)return;try{assertFresh();queue();status=enabled?'同步中':session?'已暂停 · 本地更改已暂存':'未连接 · 本地更改已暂存';show();if(enabled){clearTimeout(timer);timer=setTimeout(()=>sync(),1500);}}catch(e){enabled=false;error=e.message;status='本地持久化失败或多标签冲突';show();}}
- 
+
  window.FocusGrowthUndoCheck=(current,next)=>{
   for(const col of Object.keys(fields)){
    const after=new Set((next[col]||[]).map(r=>r.id));
@@ -166,7 +166,7 @@ window.FocusGrowthNotifyTaskChange=dirty;
  window.fgSyncDisable=async()=>{await fgSyncPause();if(window.FocusGrowthDeviceSession){await request('/v1/session/revoke',{});await FocusGrowthDeviceSession.forget();}session='';status='已解除配对 · 本地数据及队列保留';show();};
  window.fgSyncRevokeAuthorization=async()=>{await request('/v1/authorization/revoke',{});enabled=false;generation++;status='正式持续授权已撤销 · 数据与队列保留';show();};
  window.fgSyncSeed=()=>{if(!TEST)return;if(!confirm('仅添加清晰标记的隔离虚拟项目、任务和排程，继续？'))return;const id='v04-'+crypto.randomUUID();db.projects.push({id:'p-'+id,name:'SYNTHETIC V04 PROJECT',deadline:'',priority:'',weeklyMin:0});db.tasks.push({id,projectId:'p-'+id,parentId:null,name:'SYNTHETIC V04 TASK',estimate:30,date:today(),goal:'normal',category:'synthetic',priority:'',done:false,actual:null,note:'LOCAL ONLY CANARY',timerMs:1200});db.plans.push({id:'plan-'+id,taskId:id,date:today(),start:900,duration:30});render();dirty();};
- window.fgSyncPanel=()=>{modal('V0.4 Windows 持续同步',  '<div class="notice">'+(TEST?'隔离虚拟工作区：允许测试自动双向、断网恢复及冲突。':'正式工作区：默认只读。启用真实持续写入前必须另一次明确授权，并完成独立原生授权流程。')+'</div>'+  '<label for="fg-pair-code">Windows一次性配对码（不是GitHub Token）</label><input id="fg-pair-code" type="password" autocomplete="off">'+  '<div class="headrow sectiongap"><button onclick="fgSyncPair()">配对V0.4服务</button><button onclick="fgSyncEnable()">启用 / 继续</button><button onclick="fgSyncPause()">暂停</button><button onclick="fgSyncManual()">手动同步</button><button onclick="fgSyncReadOnly()">只读一致性核验</button><button onclick="fgSyncConflictPanel()">解决冲突</button><button onclick="fgSyncDisable()">解除配对</button><button onclick="fgSyncRevokeAuthorization()">撤销正式写入授权</button></div>'+  (TEST?'<div><button onclick="fgSyncSeed()">添加V0.4虚拟样本</button><button onclick="fgSyncTestNetwork(true)">模拟断网</button><button onclick="fgSyncTestNetwork(false)">恢复网络</button></div>':'<p>配对不会启用正式写入。没有原生持续授权时启用请求将被拒绝；网页只读核验不会改本地任务。</p>')+  '<pre id="fg-sync-info" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre><p class="muted">设备与正式同步授权持续有效，直至主动撤销；内部令牌短期有效并安全自动更新。刷新与重启自动恢复，保留上次启用或暂停状态。离线队列和本地私有字段保留；同字段冲突必须选择，删除不传播，运行计时器相关完成变更会先阻断。首次对齐或多标签不一致时停止自动应用。GitHub Token始终由原生程序管理。</p>');show();};
+ window.fgSyncPanel=()=>{modal('V0.4 Windows 持续同步',  '<div class="notice">'+(TEST?'隔离虚拟工作区：允许测试自动双向、断网恢复及冲突。':'正式工作区：默认只读。启用真实持续写入前必须另一次明确授权，并完成独立原生授权流程。')+'</div>'+  '<label for="fg-pair-code">Windows一次性配对码（不是GitHub Token）</label><input id="fg-pair-code" type="text" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" style="-webkit-text-security:disc">'+  '<div class="headrow sectiongap"><button onclick="fgSyncPair()">配对V0.4服务</button><button onclick="fgSyncEnable()">启用 / 继续</button><button onclick="fgSyncPause()">暂停</button><button onclick="fgSyncManual()">手动同步</button><button onclick="fgSyncReadOnly()">只读一致性核验</button><button onclick="fgSyncConflictPanel()">解决冲突</button><button onclick="fgSyncDisable()">解除配对</button><button onclick="fgSyncRevokeAuthorization()">撤销正式写入授权</button></div>'+  (TEST?'<div><button onclick="fgSyncSeed()">添加V0.4虚拟样本</button><button onclick="fgSyncTestNetwork(true)">模拟断网</button><button onclick="fgSyncTestNetwork(false)">恢复网络</button></div>':'<p>配对不会启用正式写入。没有原生持续授权时启用请求将被拒绝；网页只读核验不会改本地任务。</p>')+  '<pre id="fg-sync-info" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre><p class="muted">设备与正式同步授权持续有效，直至主动撤销；内部令牌短期有效并安全自动更新。刷新与重启自动恢复，保留上次启用或暂停状态。离线队列和本地私有字段保留；同字段冲突必须选择，删除不传播，运行计时器相关完成变更会先阻断。首次对齐或多标签不一致时停止自动应用。GitHub Token始终由原生程序管理。</p>');show();};
  const tools=document.querySelector('.tools');if(tools){const button=document.createElement('button');button.id='fg-sync-status';button.className='small';button.onclick=window.fgSyncPanel;tools.append(button);}show();
  const oldOpenSync=window.openSync;window.openSync=function(){oldOpenSync();const panel=document.querySelector('#modalRoot .modal')||document.querySelector('.modal');if(panel){const b=document.createElement('button');b.textContent='Windows 私有同步';b.onclick=window.fgSyncPanel;panel.append(b);}};
  const oldSettings=window.renderSettings;window.renderSettings=function(){oldSettings();const b=document.createElement('button');b.textContent='Windows 持续同步 V0.4';b.onclick=window.fgSyncPanel;document.getElementById('settings').prepend(b);};
@@ -218,6 +218,28 @@ window.FocusGrowthNotifyTaskChange=dirty;
  window.addEventListener('online',()=>{nextAt=0;return sync(true);});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){nextAt=0;return sync(true);}});
  setInterval(()=>{if(document.visibilityState!=='visible')return;if(session)sync();else if(window.FocusGrowthDeviceSession&&!reconnecting&&Date.now()>=nextAt){restoreDevice().then(ok=>{if(ok)sync(true);}).catch(e=>{nextAt=Date.now()+30000;error=e.message;show();});}},5000);
  // Test seam exposes pure transforms only, never session or credentials.
+ // Narrow mail protocol; never exposes the bearer or arbitrary request paths.
+ window.fgMailRequest=async(action,body)=>{
+  if(TEST&&new URLSearchParams(location.search).get('mailSynthetic')!=='1')throw Error('mail_unavailable_in_legacy_synthetic_service');
+  if(!session||stale||metaCorrupt||persistenceFailed)throw Error('mail_session_unavailable');
+  if(action==='state'&&body===undefined)return request('/v1/mail/state');
+  if(action==='manualPrepare'&&body&&Object.keys(body).length===0)return request('/v1/mail/manual-prepare',{});
+  if(action==='manualRetry'&&body&&Object.keys(body).length===0)return request('/v1/mail/manual-retry',{});
+  if(action==='manualApply'&&body&&Object.keys(body).length===2&&/^[a-f0-9-]{36}$/.test(body.requestId)&&body.analysis&&typeof body.analysis==='object'&&!Array.isArray(body.analysis)&&JSON.stringify(body).length<=500000)return request('/v1/mail/manual-apply',{requestId:body.requestId,analysis:body.analysis});
+  if(action==='settings'&&body&&Object.keys(body).length===2&&typeof body.timeZone==='string'&&body.timeZone.length<=80&&typeof body.paused==='boolean')return request('/v1/mail/settings',{timeZone:body.timeZone,paused:body.paused});
+  if(action==='recoverGap'&&body&&Object.keys(body).length===2&&Number.isSafeInteger(body.revision)&&body.acknowledge===true)return request('/v1/mail/recover-gap',{revision:body.revision,acknowledge:true});
+  if(action==='link'&&body&&Object.keys(body).length===4&&/^[A-Za-z0-9_-]{1,100}$/.test(body.recordId)&&/^[A-Za-z0-9_-]{1,120}$/.test(body.taskId)&&Number.isSafeInteger(body.revision)&&Number.isSafeInteger(body.proposalIndex))return request('/v1/mail/link',{recordId:body.recordId,revision:body.revision,proposalIndex:body.proposalIndex,taskId:body.taskId});
+  if(action==='deadline'&&body&&Object.keys(body).length===4&&/^[A-Za-z0-9_-]{1,100}$/.test(body.recordId)&&Number.isSafeInteger(body.revision)&&Number.isSafeInteger(body.proposalIndex)&&typeof body.deadlineUtc==='string')return request('/v1/mail/deadline',{recordId:body.recordId,revision:body.revision,proposalIndex:body.proposalIndex,deadlineUtc:body.deadlineUtc});
+  if(action==='answers'&&body&&Object.keys(body).length===3&&/^[A-Za-z0-9_-]{1,100}$/.test(body.recordId)&&Number.isSafeInteger(body.revision)&&Array.isArray(body.answers)&&body.answers.length>=1&&body.answers.length<=8&&body.answers.every(x=>typeof x==='string'&&x.length<=500))return request('/v1/mail/answers',{recordId:body.recordId,revision:body.revision,answers:body.answers});
+  if(action==='review'&&body&&Object.keys(body).length===1&&/^[a-f0-9-]{36}$/.test(body.requestId))return request('/v1/mail/review',{requestId:body.requestId});
+  if(action==='feedback'&&body&&/^[A-Za-z0-9_-]{1,100}$/.test(body.recordId)&&Number.isSafeInteger(body.revision)&&body.revision>=0){
+   const keys=Object.keys(body);
+   if(keys.length!==3||!keys.includes('recordId')||!keys.includes('revision'))throw Error('invalid_mail_feedback');
+   if(keys.includes('status')&&['pending','processing','waiting','done','ignored'].includes(body.status))return request('/v1/mail/feedback',{recordId:body.recordId,revision:body.revision,status:body.status});
+   if(keys.includes('priority')&&Number.isInteger(body.priority)&&body.priority>=0&&body.priority<=4)return request('/v1/mail/feedback',{recordId:body.recordId,revision:body.revision,priority:body.priority});
+  }
+  throw Error('unsupported_mail_operation');
+ };
  window.FocusGrowthSyncTransforms={project,merge};
 if(window.FocusGrowthDeviceSession){FocusGrowthDeviceSession.listen(rawRequest,e=>{error=e.message;if(/session_(revoked|unknown|signature|origin|reauthentication)|device_key_not_secure/.test(e.message)){enabled=false;session='';generation++;status='设备认证失效，请重新认证';}else{status=userPaused?'已暂停 · 队列保留':'连接暂时中断 · 正在自动重连';nextAt=0;}show();});restoreDevice().then(ok=>{if(ok)sync(true);}).catch(e=>{error=e.message;status='会话恢复未完成，请检查本地服务或重新配对';show();});}
 })();

@@ -1,0 +1,9 @@
+'use strict';
+// This provider is selected only by the separately built synthetic executable, never by a browser request.
+const gmail=require('./gmail-source');
+function create(){const encode=s=>Buffer.from(s).toString('base64url'),now=new Date(),start=new Date(now.getTime()+2*86400000);start.setUTCHours(3,0,0,0);const end=new Date(+start+3600000),stamp=d=>d.toISOString().replace(/[-:]/g,'').replace('.000','');
+ const messages=[{id:'syntheticA',threadId:'syntheticThreadA',labelIds:['INBOX'],internalDate:String(+now),payload:{mimeType:'text/plain',headers:[{name:'Subject',value:'SYNTHETIC: supervisor meeting preparation'},{name:'From',value:'demo@example.invalid'}],body:{data:encode('Please prepare a one-page outline for our upcoming supervisor meeting. Estimated preparation time: 20 minutes. This is a clear preparation task; please keep the outline ready before the meeting.')}}},
+ {id:'syntheticB',threadId:'syntheticThreadB',labelIds:['INBOX'],internalDate:String(+now),payload:{mimeType:'multipart/mixed',headers:[{name:'Subject',value:'SYNTHETIC: confirmed supervisor demo meeting'},{name:'From',value:'demo@example.invalid'}],parts:[{mimeType:'text/plain',body:{data:encode('Your supervisor meeting is confirmed. You are expected to attend at the time in the attached calendar. Scheduling does not authorize sending an RSVP.')}},{mimeType:'text/calendar',body:{data:encode(`BEGIN:VCALENDAR\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:SYNTHETIC-FG-MEETING\r\nSEQUENCE:1\r\nDTSTART:${stamp(start)}\r\nDTEND:${stamp(end)}\r\nSTATUS:CONFIRMED\r\nEND:VEVENT\r\nEND:VCALENDAR`)}}]}}];
+ return gmail.connect(async p=>p.endsWith('/profile')?{historyId:'42'}:p.endsWith('/history')?{historyId:'42',history:[]}:p.endsWith('/messages')?{messages:messages.map(m=>({id:m.id}))}:messages.find(m=>p.endsWith('/'+m.id)));
+}
+module.exports={create};

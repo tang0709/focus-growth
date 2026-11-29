@@ -1,0 +1,4 @@
+using System;using System.IO;using System.Text;
+namespace FocusGrowth {public static class MailPreflightTool {
+ public static int Main(string[] args){try{Schema.Require((args.Length==1||args.Length==2)&&Path.IsPathRooted(args[0]),"absolute_report_folder_required");Directory.CreateDirectory(args[0]);var report=MailPreflight.Run(args.Length==2?args[1]:null);File.WriteAllText(Path.Combine(args[0],"PREFLIGHT.json"),J.Dump(report),new UTF8Encoding(false));var data=J.Obj(J.Parse(J.Dump(report)));Console.WriteLine(J.Dump(new{status=data["status"],restoreValidation=data["restoreValidation"],sameAllowedFieldsAsRemote=data["sameAllowedFieldsAsRemote"],projects=data["projects"],tasks=data["tasks"],plans=data["plans"],remoteRevision=data["remoteRevision"],mailRead=false,productionWrite=false}));return 0;}catch(Fault f){Console.WriteLine("Preflight stopped: "+f.Code);return 2;}catch{Console.WriteLine("Preflight stopped: local_or_network_failure");return 3;}}
+}}

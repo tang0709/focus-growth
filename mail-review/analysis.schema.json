@@ -1,0 +1,248 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "items"
+  ],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "messageId",
+          "priority",
+          "reason",
+          "summary",
+          "statusRecommendation",
+          "tasks",
+          "scheduleEligible",
+          "replyMode",
+          "replyDraft",
+          "questions",
+          "meeting"
+        ],
+        "properties": {
+          "messageId": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "integer",
+            "enum": [
+              0,
+              1,
+              2,
+              3,
+              4
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "statusRecommendation": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "processing",
+              "waiting",
+              "done",
+              "ignored",
+              "review"
+            ]
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "title",
+                    "kind",
+                    "estimateMinutes",
+                    "deadlineUtc",
+                    "existingTaskId",
+                    "autoCreate",
+                    "projectId"
+                  ],
+                  "properties": {
+                    "title": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "deadline"
+                      ]
+                    },
+                    "estimateMinutes": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "deadlineUtc": {
+                      "type": "string",
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{3})?Z$"
+                    },
+                    "existingTaskId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "autoCreate": {
+                      "type": "boolean"
+                    },
+                    "projectId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "title",
+                    "kind",
+                    "estimateMinutes",
+                    "deadlineUtc",
+                    "existingTaskId",
+                    "autoCreate",
+                    "projectId"
+                  ],
+                  "properties": {
+                    "title": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "flexible",
+                        "fixed",
+                        "information"
+                      ]
+                    },
+                    "estimateMinutes": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "deadlineUtc": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "existingTaskId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "autoCreate": {
+                      "type": "boolean"
+                    },
+                    "projectId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "scheduleEligible": {
+            "type": "boolean"
+          },
+          "replyMode": {
+            "type": "string",
+            "enum": [
+              "none",
+              "draft",
+              "questions"
+            ]
+          },
+          "replyDraft": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "meeting": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "startLocal",
+              "endLocal",
+              "timeZone",
+              "location",
+              "url",
+              "status"
+            ],
+            "properties": {
+              "startLocal": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "endLocal": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "timeZone": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "location": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "confirmed",
+                  "tentative",
+                  "cancelled"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
