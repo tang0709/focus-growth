@@ -869,7 +869,7 @@ function beginActualMove(e,lane,block){
   const error=validate(result.next);if(error){renderCenter();toast('未修改：'+error);return}
   try{window.FocusGrowthStorageGuard?.before()}catch{renderCenter();toast('本地数据已变化，请刷新再试');return}
   db=result.next;render();window.FocusGrowthNotifyTaskChange?.();
-  toast((result.merged?'已合并同状态工作块：':'已调整实际工作为 ')+hm(result.start)+'–'+hm(result.end)+'，'+fmt(result.minutes)+'；任务和工作状态保持不变')
+  toast((result.merged?'已合并工作块：':'已调整实际工作为 ')+hm(result.start)+'–'+hm(result.end)+'，'+fmt(result.minutes)+'；任务和工作状态保持不变')
  }
  function cancel(ev){
   if(ev.type!=='blur'&&ev.pointerId!==pointer)return;
@@ -1161,7 +1161,7 @@ function actualEditFutureError(date,originalEnd,nextEnd,clock){
  }
  return null
 }
-function confirmActualMerge(result){return !result.merged||window.confirm('是否合并经过的同状态工作块？\n合并后：'+hm(result.start)+'–'+hm(result.end)+'（'+fmt(result.minutes)+'）\n确认：合并并保存；取消：保留原始记录。')}
+function confirmActualMerge(result){return !result.merged||window.confirm('是否合并经过的同任务或兼容工作块？\n合并后：'+hm(result.start)+'–'+hm(result.end)+'（'+fmt(result.minutes)+'）\n确认：合并并沿用正在拉伸的工作块状态及任务，原始来源保留在调整历史；取消：保留原始记录。')}
 function editActualIntervalDraft(base,date,start,end,nextStart,nextEnd,clock,changeTaskId,changeState){
  if(![start,end,nextStart,nextEnd].every(Number.isInteger)||start<0||end>1440||start>=end||nextStart<0||nextEnd>1440||nextStart>=nextEnd)return {error:'起止时间无效'};
  const futureError=actualEditFutureError(date,end,nextEnd,clock);
@@ -1186,7 +1186,8 @@ function editActualIntervalDraft(base,date,start,end,nextStart,nextEnd,clock,cha
    const members=outside.filter(a=>a.date===date&&activityStart(a)>=group.start&&activityEnd(a)<=group.end);
    for(const a of members){
     const p=a.assignedFromPlanId||a.planId||null;
-    if((a.state||'unknown')!==targetState||(a.taskId&&a.taskId!==targetTask)||(p&&p!==targetPlan))return {error:'不能合并不同状态、其他任务或其他计划的实际记录'};
+    const sameTask=!!targetTask&&a.taskId===targetTask;
+    if(!sameTask&&((a.state||'unknown')!==targetState||(a.taskId&&a.taskId!==targetTask)||(p&&p!==targetPlan)))return {error:'不能合并其他任务或不兼容的未分配记录'};
     absorbed.add(a);
    }
    nextStart=Math.min(nextStart,group.start);nextEnd=Math.max(nextEnd,group.end);
