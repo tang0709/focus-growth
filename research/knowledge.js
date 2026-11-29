@@ -42,6 +42,19 @@
   requireOK(!next.links.some(x=>linkKey(x)===linkKey(row)),"该论文关联已存在（含已排除记录）");
   next.links.push(row);return validate(next);
  }
+ function importRelations(v,papers,bundle,makeId,now){
+  validate(v);
+  requireOK(shape(bundle,["schemaVersion","relations"])&&bundle.schemaVersion===1&&Array.isArray(bundle.relations)&&bundle.relations.length>0&&bundle.relations.length<=100,"关联导入须为1–100条、schemaVersion=1的relations数组");
+  let next=C.clone(v),added=0,skipped=0;
+  for(const item of bundle.relations){
+   requireOK(shape(item,["from","to","type","reason","evidence"])&&typeof item.from==="string"&&typeof item.to==="string","关联候选字段不合法");
+   checkPaper(papers,item.from);checkPaper(papers,item.to);
+   requireOK(item.from!==item.to&&TYPES.includes(item.type)&&clean(item.reason,3000)&&typeof item.evidence==="string"&&item.evidence.length<=3000,"关联候选内容不合法");
+   if(next.links.some(l=>linkKey(l)===linkKey(item))){skipped++;continue;}
+   next=propose(next,papers,item,makeId(),now,"ai-proposal");added++;
+  }
+  return {value:validate(next),added,skipped};
+ }
  function setLink(v,lid,status,now){
   validate(v);requireOK(LINK_STATES.includes(status),"论文关联状态不合法");
   const next=C.clone(v),l=next.links.find(x=>x.id===lid);requireOK(l,"关联不存在");
@@ -84,11 +97,11 @@
  function prompts(p,papers,mode,question){
   requireOK(p,"论文不存在");const meta={id:paperKey(p),doi:p.doi||"",title:p.title,sourceUrl:p.sourceUrl||"",summaryZh:p.summaryZh||""};
   if(mode==="relations"){
-   return "请对指定论文与下列文献库论文寻找可验证的关联。优先全文核实，区分共同主题与真实方法/机制关联，不编造引用或实验。输出待我确认的候选，不自动归档。每条给出两篇论文ID、类型（"+TYPES.join("、")+"）、关联理由、证据（章节/图表/公式/DOI或可靠来源）。\n目标论文："+JSON.stringify(meta)+"\n其他论文："+JSON.stringify(available(papers).filter(x=>paperKey(x)!==meta.id).map(x=>({id:paperKey(x),title:x.title,doi:x.doi||"",keywords:x.keywords||[],hook:x.hook||""})));
+   return "请对指定论文与下列文献库论文寻找可验证的关联。优先全文核实，区分共同主题与真实方法/机制关联，不编造引用或实验。仅输出 JSON 对象：schemaVersion 为 1，relations 为数组，每个元素仅含 from、to、type、reason、evidence。from/to 必须使用下列现有论文ID。所有关联仅为待确认候选，不自动归档。每条给出两篇论文ID、类型（"+TYPES.join("、")+"）、关联理由、证据（章节/图表/公式/DOI或可靠来源）。\n目标论文："+JSON.stringify(meta)+"\n其他论文："+JSON.stringify(available(papers).filter(x=>paperKey(x)!==meta.id).map(x=>({id:paperKey(x),title:x.title,doi:x.doi||"",keywords:x.keywords||[],hook:x.hook||""})));
   }
   if(mode==="task")return "请把以下科研问题拆成可执行的阅读或研究任务，给出预计分钟数与验收标准。不自动改变现有计划或历史工时。\n"+JSON.stringify({paper:meta,question});
   return "请对以下论文执行全文精读（若无法依法取得全文则明确说明，禁止虚构）。按研究问题、创新、方法及假设、逐图/表/公式证据、统计与局限、可迁移思路、反例和待解决问题组织。所有关键结论引用原文位置，区分作者陈述、证据和推断。完整 Markdown 报告与合法 PDF/原图由获授权的 Windows 本地工具保存，不上传公开仓库。先返回可归档的简明研究摘要及待确认关联候选。\n论文："+JSON.stringify(meta);
  }
- const api={TYPES,QUESTION_STATES,LINK_STATES,blank,validate,available,paperKey,newQuestion,setQuestion,propose,setLink,report,graph,statistics,prompts};
+ const api={TYPES,QUESTION_STATES,LINK_STATES,blank,validate,available,paperKey,newQuestion,setQuestion,propose,importRelations,setLink,report,graph,statistics,prompts};
  if(typeof module==="object"&&module.exports)module.exports=api;root.FGResearchKnowledge=api;
 })(typeof globalThis!=="undefined"?globalThis:this);
