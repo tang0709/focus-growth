@@ -9,7 +9,9 @@ public static class CredentialStore {
  [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)]struct C {public uint Flags,Type;public string Target,Comment;public System.Runtime.InteropServices.ComTypes.FILETIME Written;public uint Size;public IntPtr Blob;public uint Persist,Count;public IntPtr Attributes;public string Alias,User;}
  [DllImport("advapi32.dll",EntryPoint="CredReadW",CharSet=CharSet.Unicode,SetLastError=true)]static extern bool ReadNative(string target,uint type,uint flags,out IntPtr ptr);
  [DllImport("advapi32.dll")]static extern void CredFree(IntPtr p);
- public static string Read(){IntPtr ptr;if(!ReadNative("FocusGrowthSync/GitHub",1,0,out ptr))throw new Fault("credential_unavailable");try{var c=(C)Marshal.PtrToStructure(ptr,typeof(C));string s=Marshal.PtrToStringUni(c.Blob,(int)c.Size/2);for(int i=0;i<c.Size;i++)Marshal.WriteByte(c.Blob,i,0);return s;}finally{CredFree(ptr);}}
+ public static string Read(){return ReadTarget("FocusGrowthSync/GitHub");}
+ internal static string ReadResearch(){return ReadTarget("FocusGrowthResearch/GitHub");}
+ static string ReadTarget(string target){IntPtr ptr;if(!ReadNative(target,1,0,out ptr))throw new Fault("credential_unavailable");try{var c=(C)Marshal.PtrToStructure(ptr,typeof(C));string s=Marshal.PtrToStringUni(c.Blob,(int)c.Size/2);for(int i=0;i<c.Size;i++)Marshal.WriteByte(c.Blob,i,0);return s;}finally{CredFree(ptr);}}
 }
 public sealed class Snapshot {public Dictionary<string,object> State;public string Sha,ETag;}
 public interface IProductionReader {Snapshot Read(Snapshot cached);void Verify();}

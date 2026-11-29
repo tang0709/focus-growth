@@ -1,3 +1,9 @@
+## 2026-11-30 · Research Windows sync candidate (Phase 2)
+
+- Add a separate Windows research companion, private authorization and signed research browser identity.
+- Stage reading notes, statuses and feedback in independent browser and DPAPI queues. Add manual and local 23:00 processing, per-field conflicts, SHA-conditional updates and verified commit receipts.
+- Keep new reading data out of the public archive projection. Verify the candidate with synthetic Windows Chrome, Edge and native fixtures.
+
 ## 2026-11-30 · Research Phase 1 draft continuation
 
 - Integrated the research tab with the latest workbench project archive and expandable dashboard metrics.
