@@ -736,7 +736,7 @@ function beginActualMove(e,lane,block){
   const error=validate(result.next);if(error){renderCenter();toast('未修改：'+error);return}
   try{window.FocusGrowthStorageGuard?.before()}catch{renderCenter();toast('本地数据已变化，请刷新再试');return}
   db=result.next;render();window.FocusGrowthNotifyTaskChange?.();
-  toast('已调整实际工作为 '+hm(lastStart)+'–'+hm(lastEnd)+'，'+fmt(result.minutes)+'；任务和工作状态保持不变')
+  toast((result.merged?'已合并同状态工作块：':'已调整实际工作为 ')+hm(result.start)+'–'+hm(result.end)+'，'+fmt(result.minutes)+'；任务和工作状态保持不变')
  }
  function cancel(ev){
   if(ev.type!=='blur'&&ev.pointerId!==pointer)return;
@@ -1038,8 +1038,31 @@ function editActualIntervalDraft(base,date,start,end,nextStart,nextEnd,clock,cha
  if(changeTaskId!==undefined&&changeTaskId!==null&&!base.tasks.some(t=>t.id===changeTaskId))return {error:'任务不存在'};
  if(changeState!==undefined&&!Object.hasOwn(zones,changeState))return {error:'工作状态无效'};
  const outside=base.activity.filter(a=>a.date!==date||activityEnd(a)<=start||activityStart(a)>=end);
- if(outside.some(a=>a.date===date&&activityStart(a)<nextEnd&&activityEnd(a)>nextStart))return {error:'目标时段已有其他实际记录，未修改'};
- const next=clone(base),keys=new Set(rows.map(a=>a.date+':'+activityStart(a)+':'+activityEnd(a)));
+ // Only an outward edge resize may absorb compatible actual groups.
+ const overlaps=()=>outside.filter(a=>a.date===date&&activityStart(a)<nextEnd&&activityEnd(a)>nextStart);
+ const absorbed=new Set(),expanding=(nextStart===start&&nextEnd>end)||(nextEnd===end&&nextStart<start);
+ const targetTask=changeTaskId===undefined?(rows[0].taskId||null):(changeTaskId||null);
+ const targetState=changeState===undefined?(rows[0].state||'unknown'):changeState;
+ const targetPlan=rows[0].assignedFromPlanId||rows[0].planId||null;
+ if(overlaps().length){
+  if(!expanding)return {error:'目标时段已有其他实际记录，未修改'};
+  for(const hit of overlaps()){
+   const group=actualGroupAt(base,date,activityStart(hit));
+   if(!group)return {error:'原始记录已变化，请重试'};
+   const members=outside.filter(a=>a.date===date&&activityStart(a)>=group.start&&activityEnd(a)<=group.end);
+   for(const a of members){
+    const p=a.assignedFromPlanId||a.planId||null;
+    if((a.state||'unknown')!==targetState||(a.taskId&&a.taskId!==targetTask)||(p&&p!==targetPlan))return {error:'不能合并不同状态、其他任务或其他计划的实际记录'};
+    absorbed.add(a);
+   }
+   nextStart=Math.min(nextStart,group.start);nextEnd=Math.max(nextEnd,group.end);
+  }
+  if(overlaps().some(a=>!absorbed.has(a)))return {error:'合并范围存在其他实际记录'};
+  const mergedFuture=actualEditFutureError(date,Math.max(end,...[...absorbed].map(activityEnd)),nextEnd,clock);
+  if(mergedFuture)return {error:mergedFuture};
+ }
+ const originalRows=[...rows,...absorbed];
+ const next=clone(base),keys=new Set(originalRows.map(a=>a.date+':'+activityStart(a)+':'+activityEnd(a)));
  next.activity=next.activity.filter(a=>!keys.has(a.date+':'+activityStart(a)+':'+activityEnd(a)));
  const taskId=changeTaskId===undefined?(rows[0].taskId||null):(changeTaskId||null);
  const state=changeState===undefined?(rows[0].state||'unknown'):changeState;
@@ -1053,14 +1076,14 @@ function editActualIntervalDraft(base,date,start,end,nextStart,nextEnd,clock,cha
   if(planId)row.assignedFromPlanId=planId;
   next.activity.push(row);m=hi;
  }
- next.history.push({type:'actual-interval-adjusted',date,before:{start,end,taskId:rows[0].taskId||null,state:rows[0].state||'unknown'},originalRows:clone(rows),after:{start:nextStart,end:nextEnd,taskId,state},time:clock.toISOString()});
+ next.history.push({type:'actual-interval-adjusted',date,before:{start,end,taskId:rows[0].taskId||null,state:rows[0].state||'unknown'},originalRows:clone(originalRows),after:{start:nextStart,end:nextEnd,taskId,state},time:clock.toISOString()});
  const affected=new Set([...rows.map(a=>a.taskId).filter(Boolean),taskId].filter(Boolean));
  for(const id of affected){
   const t=next.tasks.find(t=>t.id===id);if(!t)continue;
   const after=sumActivity(next.activity.filter(a=>a.taskId===id));
   t.actual=after;
  }
- return {next,minutes:nextEnd-nextStart,taskId,state};
+ return {next,minutes:nextEnd-nextStart,taskId,state,start:nextStart,end:nextEnd,merged:absorbed.size>0};
 }
 function actualPlanDropDraft(base,planId,date,start,now){
  const p=base.plans.find(x=>x.id===planId),t=p&&base.tasks.find(x=>x.id===p.taskId);
