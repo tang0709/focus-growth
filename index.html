@@ -105,20 +105,54 @@ function undoCommit(){
  undoStack.push(entry);if(undoStack.length>UNDO_LIMIT)undoStack.shift();
  redoStack.length=0;
 }
+function undoActivityDelta(current,expected,restored){
+ const key=a=>a.date+':'+activityStart(a)+':'+activityEnd(a);
+ const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+ const e=new Map(expected.map(a=>[key(a),a])),r=new Map(restored.map(a=>[key(a),a])),c=new Map(current.map(a=>[key(a),a]));
+ const touched=new Set([...e.keys(),...r.keys()].filter(k=>!same(e.get(k),r.get(k))));
+ for(const k of touched)if(!same(c.get(k),e.get(k)))return null;
+ const next=current.filter(a=>!touched.has(key(a)));
+ for(const k of touched){const a=r.get(k);if(!a)continue;if(next.some(b=>b.date===a.date&&activityStart(b)<activityEnd(a)&&activityEnd(b)>activityStart(a)))return null;next.push(clone(a))}
+ return next
+}
 function undoRestore(entry,to){
- const live=undoSnapshot(),expected=to==='before'?entry.after:entry.before;
+ const live=undoSnapshot(),expected=to==='before'?entry.after:entry.before,restored=to==='before'?entry.before:entry.after;
+ const next=clone(db),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
  for(const k of entry.keys){
-  if(JSON.stringify(live[k])!==JSON.stringify(expected[k])){
-   undoStack.length=0;redoStack.length=0;
-   toast('撤销记录已过期：同步或后台数据发生变化，已保护现有内容');return false;
+  if(k==='history')continue;
+  if(k==='activity'){
+   const rows=undoActivityDelta(live.activity,expected.activity,restored.activity);
+   if(!rows){toast('该编辑涉及的实际记录已变化，撤销未执行；其他记录保留');return false}
+   next.activity=rows;continue
+  }
+  if(k==='tasks'){
+   const e=new Map(expected.tasks.map(t=>[t.id,t])),r=new Map(restored.tasks.map(t=>[t.id,t])),c=new Map(next.tasks.map(t=>[t.id,t]));
+   for(const id of new Set([...e.keys(),...r.keys()])){
+    const a=e.get(id),b=r.get(id),v=c.get(id);if(same(a,b))continue;
+    if(!a||!b){if(!same(v,a)){toast('任务已变化，撤销未执行');return false}if(b)c.set(id,clone(b));else c.delete(id);continue}
+    if(!v){toast('任务已不存在，撤销未执行');return false}
+    for(const f of new Set([...Object.keys(a),...Object.keys(b)])){
+     if(same(a[f],b[f]))continue;
+     if(f==='actual'&&entry.keys.includes('activity')){v.actual=sumActivity(next.activity.filter(x=>x.taskId===id));continue}
+     if(f==='timerMs'||!same(v[f],a[f])){toast('任务字段已变化，撤销未执行');return false}
+     if(b[f]===undefined)delete v[f];else v[f]=clone(b[f])
+    }
+   }
+   next.tasks=[...c.values()];continue
+  }
+  if(!same(live[k],expected[k])){toast('该编辑涉及的数据已变化，撤销未执行；撤销历史保留');return false}
+  if(k!=='archiveIds'){if(restored[k]===undefined)delete next[k];else next[k]=clone(restored[k])}
+ }
+ // Activity is processed after tasks in UNDO_FIELDS: recompute affected task totals from final rows.
+ if(entry.keys.includes('activity')){
+  const ids=new Set([...expected.activity,...restored.activity].filter(a=>a.taskId).map(a=>a.taskId));
+  for(const t of next.tasks)if(ids.has(t.id)){
+   const before=expected.activity.filter(a=>a.taskId===t.id),after=restored.activity.filter(a=>a.taskId===t.id);
+   if(!same(before,after))t.actual=sumActivity(next.activity.filter(a=>a.taskId===t.id))
   }
  }
- const restored=to==='before'?entry.before:entry.after;
- const next=clone(db);
- for(const key of entry.keys)if(key!=='archiveIds'){if(restored[key]===undefined)delete next[key];else next[key]=clone(restored[key])}
- if((db.taskTimer||db.workSession)&&entry.keys.some(k=>['tasks','activity','history'].includes(k))){
-  toast('正在计时或监测。请先暂停或结束，再撤销涉及任务和实际工时的操作');return false
- }
+ if(db.taskTimer&&!next.tasks.some(t=>t.id===db.taskTimer.taskId&&!t.done)){toast('不能撤销正在计时的任务本身');return false}
+ next.history.push({type:to==='before'?'edit-undo':'edit-redo',time:new Date().toISOString()});
  const problem=validate(next);if(problem){toast('撤销被阻止：'+problem);return false}
  const policy=window.FocusGrowthUndoCheck?.(db,next);if(policy){toast(policy);return false}
  try{window.FocusGrowthStorageGuard?.before()}catch{toast('另一个标签页已修改数据，请刷新后再操作');return false}
@@ -157,7 +191,7 @@ function redoLastAction(){
  return false
 }
 window.FocusGrowthUndo={invalidate(){
- undoGesture=null;undoStack.length=0;redoStack.length=0;
+ undoGesture=null;
 },suspend(){undoMuted++;undoGesture=null},resume(){undoMuted=Math.max(0,undoMuted-1)},capture:undoCapture,commit:undoCommit};
 function undoEditorTarget(node){return !!node?.closest?.('input,textarea,select,[contenteditable="true"],[role="textbox"]')}
 window.addEventListener('pointerdown',e=>{if(e.isTrusted)undoCapture()},{capture:true});
@@ -509,6 +543,40 @@ function retrospectiveLocalStatus(base,date){
  const known=plans.filter(p=>base.tasks.some(t=>t.id===p.taskId&&t.done));
  return {plans:plans.length,eligible:known.length,imported:known.filter(p=>imported.has(p.id)).length,waiting:known.filter(p=>!imported.has(p.id)).length,skipped:known.reduce((n,p)=>n+(imported.get(p.id)?.skippedMinutes||0),0),recorded:sumActivity(base.activity.filter(a=>a.source==='retrospective-estimate'&&(!date||a.date===date)))}
 }
+function recoverMissingActual1124(){
+ const date='2026-11-24',next=clone(db),sources=[];
+ for(const k of Object.keys(localStorage).filter(k=>k.startsWith('fg-v04-restore-')||k==='fg-pre-sync-v03-backup')){
+  try{const b=JSON.parse(localStorage.getItem(k));if(Array.isArray(b?.activity))sources.push(b.activity.filter(a=>a.date===date))}catch{}
+ }
+ for(const h of [...db.history].reverse())if(h.date===date){
+  if(Array.isArray(h.deletedRows))sources.push(h.deletedRows.filter(a=>a.date===date));
+  if(Array.isArray(h.originalRows))sources.push(h.originalRows.filter(a=>a.date===date));
+ }
+ // Prefer a single most complete snapshot, not a union of potentially conflicting historical versions.
+ sources.sort((a,b)=>sumActivity(b)-sumActivity(a));
+ const candidates=sources[0]||[],ids=new Set(next.tasks.map(t=>t.id)),added=[];
+ for(const a of candidates){
+  const lo=activityStart(a),hi=activityEnd(a);
+  if(!Number.isInteger(lo)||!Number.isInteger(hi)||lo<0||hi>1440||lo>=hi||a.taskId&&!ids.has(a.taskId))continue;
+  if(next.activity.some(b=>b.date===date&&activityStart(b)<hi&&activityEnd(b)>lo))continue;
+  const row=clone(a);next.activity.push(row);added.push(row)
+ }
+ // Only fill known retrospective plans when there is no overlapping evidence.
+ for(const p of next.plans.filter(p=>p.date===date&&/^retro-estimate-(focus|unknown)-/.test(p.id)&&next.tasks.some(t=>t.id===p.taskId&&t.done))){
+  const state=p.id.split('-')[2];
+  for(let m=p.start;m<p.start+p.duration;){const hi=Math.min(p.start+p.duration,(Math.floor(m/10)+1)*10);
+   if(!next.activity.some(a=>a.date===date&&activityStart(a)<hi&&activityEnd(a)>m)){const a={date,slot:Math.floor(m/10),startMinute:m,endMinute:hi,taskId:p.taskId,state,source:'retrospective-estimate',estimated:true};next.activity.push(a);added.push(a)}m=hi
+  }
+ }
+ if(!added.length)return toast('11月24日没有可安全补齐的缺失记录');
+ const issue=validate(next);if(issue)return toast('恢复未执行：'+issue);
+ const estimated=sumActivity(added.filter(a=>a.source==='retrospective-estimate'));
+ if(!confirm('恢复 2026-11-24 缺失记录 '+fmt(sumActivity(added))+'，其中估算 '+fmt(estimated)+'？仅填补空白，不覆盖现有记录。'))return;
+ try{window.FocusGrowthStorageGuard?.before();localStorage.setItem(STORE+'-before-recovery-20261124-'+Date.now(),JSON.stringify(db))}catch{return toast('备份失败，恢复已停止')}
+ for(const t of next.tasks)if(added.some(a=>a.taskId===t.id))t.actual=sumActivity(next.activity.filter(a=>a.taskId===t.id));
+ next.history.push({type:'missing-actual-recovery',date,rows:clone(added),time:new Date().toISOString()});
+ db=next;day=date;view='day';render();window.FocusGrowthNotifyTaskChange?.();toast('已恢复 '+fmt(sumActivity(added))+'，其中估算 '+fmt(estimated))
+}
 async function repairRetrospectiveActual(){
  const originalDay=day;
  const before=retrospectiveLocalStatus(db,null);
@@ -575,7 +643,7 @@ function axisResizeKey(e){
  let n=e.key==='ArrowUp'?h-40:e.key==='ArrowDown'?h+40:e.key==='Home'?AXIS_MIN:e.key==='End'?AXIS_MAX:null;
  if(n===null)return;e.preventDefault();setAxisHeight(n)
 }
-function setView(v){view=v;renderCenter()}function setMode(m){mode=m;renderCenter()}function setDay(d){if(!/^\d{4}-\d{2}-\d{2}$/.test(d))return;day=d;render()}function shiftDay(n){setDay(addDay(day,n*(view==='week'?7:view==='month'?30:1)))}function goToday(){setDay(today())}function renderCenter(){cancelActualSelection();cancelPlanSelection();let x=dt(day),isToday=day===today(),dayLabel=isToday?'今日':'当日';let todayButton=$('todayButton');todayButton.textContent=isToday?'今天':'返回今天';todayButton.classList.toggle('active',isToday);todayButton.setAttribute('aria-label',isToday?'当前查看今天':'返回今天');$('dateLabel').textContent=`${x.getFullYear()}年${x.getMonth()+1}月${x.getDate()}日 · 周${'日一二三四五六'[x.getDay()]}`;$('dateInput').value=day;document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view));if(view!=='day'){$('center').innerHTML=calendarHTML(view,day);return}let old=$('axiswrap')?.scrollTop;let td=dayTasks(),done=td.filter(t=>t.done).length,plans=db.plans.filter(p=>p.date===day),pending=td.filter(t=>!t.done&&!plans.some(p=>p.taskId===t.id)).length;let lanes=mode==='compare'?['plan','actual']:[mode], labels=lanes.map(l=>`<span>${l==='plan'?'计划':'实际'}</span>`).join('');let ticks=Array.from({length:25},(_,i)=>`<div class="tick" style="top:${i*48-7}px">${i===24?'00:00':pad(i)+':00'}</div>`).join('');let current=new Date(),now=current.getHours()*60+current.getMinutes();$('center').innerHTML=`<div class="headrow" style="justify-content:space-between;margin-bottom:10px"><div class="seg">${[['plan','计划'],['actual','实际'],['compare','左右对照']].map(([v,l])=>`<button class="${mode===v?'active':''}" onclick="setMode('${v}')">${l}</button>`).join('')}</div><div class="headrow" style="gap:6px">${mode!=='actual'?`<button class="small ${planSelectMode?'active':''}" aria-pressed="${planSelectMode}" onclick="togglePlanSelectMode()" title="开启后拖动框选计划，松开即执行">${planSelectMode?'退出框选':'框选执行'}</button>`:''}<button class="small" onclick="undoLastAction()" title="Ctrl+Z 撤销上一次编辑">↶ 撤销</button><button class="small" onclick="redoLastAction()" title="Ctrl+Y 或 Ctrl+Shift+Z 重做">↷ 重做</button><button class="small" onclick="repairRetrospectiveActual()" title="通过现有 V0.4 同步读取已授权回溯排程并补齐本地实际记录">补齐回溯实际</button><button class="small" onclick="confirmPlanExecution()" title="将当前日期已结束的计划确认为实际执行" ${plans.length?'':'disabled'}>完全执行</button><button class="small" onclick="editPlan()">＋ 安排时间</button></div></div><div class="split"><div><div class="axisHead"><span></span><div style="display:grid;grid-template-columns:repeat(${lanes.length},1fr)">${labels}</div></div><div class="axiswrap${axisHeight===null?'':' axis-custom-height'}" id="axiswrap"${axisHeight===null?'':` style="height:${axisHeight}px"`}><div class="timegrid" id="timegrid">${ticks}${lanes.map((l,i)=>`<div class="lane${l==='plan'&&planSelectMode?' plan-select-mode':''}" style="left:${i*100/lanes.length}%;width:${100/lanes.length}%" ${l==='plan'? 'data-plan-lane onpointerdown="beginPlanSelection(event,this)" ondragover="event.preventDefault();this.classList.add(\'dragover\')" ondragleave="this.classList.remove(\'dragover\')" ondrop="dropTask(event,this)" ondblclick="blankPlan(event,this)"':'data-actual-lane onpointerdown="beginActualSelection(event,this)" ondragover="actualPlanDragOver(event,this)" ondragleave="actualPlanDragLeave(event,this)" ondrop="dropPlanAsActual(event,this)"'}>${l==='plan'?planBlocks(plans):actualBlocks(day)}</div>`).join('')}${day===today()?`<div class="nowline" style="top:${now*SCALE}px"></div>`:''}</div></div><div id="axisHeightGrip" class="axis-height-grip" role="separator" aria-orientation="horizontal" aria-label="调整时间轴高度" aria-valuemin="${AXIS_MIN}" aria-valuemax="${AXIS_MAX}" tabindex="0" title="上下拖动调整高度，双击恢复默认" onpointerdown="beginAxisResize(event)" onkeydown="axisResizeKey(event)" ondblclick="setAxisHeight(null)">拖动调整高度</div><div class="scrollnote">00:00 至次日 00:00 · ${planSelectMode&&mode!=='actual'?'在计划列按住鼠标框选，松开后直接执行。':'拖动左侧计划块可直接调整计划时间；拖到右侧已有无任务工作块时，沿用其时间与状态；原计划保留。【拖动保护修复版】'} 实际列支持框选状态。</div></div><div class="middleaside"><div class="sub"><h3>${dayLabel}概览</h3><div class="overview"><div class="stat">计划任务<b>${plans.filter(p=>!isOptionalTask(task(p.taskId)||{})).length}</b></div><div class="stat">已完成<b>${done}</b></div><div class="stat">待完成<b>${td.length-done}</b></div><div class="stat">待排程<b>${pending}</b></div></div></div><div class="sub"><div class="panelhead"><h3>${dayLabel}任务</h3><button class="small" onclick="editTask()">＋ 添加</button></div>${td.map(t=>taskHTML(t,0)).join('')||`<div class="empty">暂无${dayLabel}任务</div>`}</div>${dailyOptionalHTML()}<div class="sub"><h3>每日目标</h3>${['low','normal','high'].map((g,i)=>{let a=td.filter(t=>t.goal===g);return `<div class="goalrow"><span>${['保底','进度','高能量'][i]}</span><small>${a.filter(t=>t.done).length}/${a.length} 项 · ${fmt(a.reduce((s,t)=>s+t.estimate,0))}</small></div>`}).join('')}<small>目标预算可在设置中调整</small></div><div class="sub"><h3>${weekStart(day)===weekStart(today())?'本周':'所选周'}工作记录</h3><strong style="font-size:19px">${fmt(rangeMins(weekStart(day),addDay(weekStart(day),6)))}</strong>${weekBars(day)}</div></div></div>`;if(old!=null)$('axiswrap').scrollTop=old;else $('axiswrap').scrollTop=day===today()?Math.max(0,(now-180)*SCALE):288;const grip=$('axisHeightGrip');if(grip)grip.setAttribute('aria-valuenow',String(Math.round($('axiswrap').getBoundingClientRect().height)));}
+function setView(v){view=v;renderCenter()}function setMode(m){mode=m;renderCenter()}function setDay(d){if(!/^\d{4}-\d{2}-\d{2}$/.test(d))return;day=d;render()}function shiftDay(n){setDay(addDay(day,n*(view==='week'?7:view==='month'?30:1)))}function goToday(){setDay(today())}function renderCenter(){cancelActualSelection();cancelPlanSelection();let x=dt(day),isToday=day===today(),dayLabel=isToday?'今日':'当日';let todayButton=$('todayButton');todayButton.textContent=isToday?'今天':'返回今天';todayButton.classList.toggle('active',isToday);todayButton.setAttribute('aria-label',isToday?'当前查看今天':'返回今天');$('dateLabel').textContent=`${x.getFullYear()}年${x.getMonth()+1}月${x.getDate()}日 · 周${'日一二三四五六'[x.getDay()]}`;$('dateInput').value=day;document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view));if(view!=='day'){$('center').innerHTML=calendarHTML(view,day);return}let old=$('axiswrap')?.scrollTop;let td=dayTasks(),done=td.filter(t=>t.done).length,plans=db.plans.filter(p=>p.date===day),pending=td.filter(t=>!t.done&&!plans.some(p=>p.taskId===t.id)).length;let lanes=mode==='compare'?['plan','actual']:[mode], labels=lanes.map(l=>`<span>${l==='plan'?'计划':'实际'}</span>`).join('');let ticks=Array.from({length:25},(_,i)=>`<div class="tick" style="top:${i*48-7}px">${i===24?'00:00':pad(i)+':00'}</div>`).join('');let current=new Date(),now=current.getHours()*60+current.getMinutes();$('center').innerHTML=`<div class="headrow" style="justify-content:space-between;margin-bottom:10px"><div class="seg">${[['plan','计划'],['actual','实际'],['compare','左右对照']].map(([v,l])=>`<button class="${mode===v?'active':''}" onclick="setMode('${v}')">${l}</button>`).join('')}</div><div class="headrow" style="gap:6px">${mode!=='actual'?`<button class="small ${planSelectMode?'active':''}" aria-pressed="${planSelectMode}" onclick="togglePlanSelectMode()" title="开启后拖动框选计划，松开即执行">${planSelectMode?'退出框选':'框选执行'}</button>`:''}<button class="small" onclick="undoLastAction()" title="Ctrl+Z 撤销上一次编辑">↶ 撤销</button><button class="small" onclick="redoLastAction()" title="Ctrl+Y 或 Ctrl+Shift+Z 重做">↷ 重做</button>${day==="2026-11-24"?`<button class="small" onclick="recoverMissingActual1124()">恢复11月24日记录</button>`:""}<button class="small" onclick="repairRetrospectiveActual()" title="通过现有 V0.4 同步读取已授权回溯排程并补齐本地实际记录">补齐回溯实际</button><button class="small" onclick="confirmPlanExecution()" title="将当前日期已结束的计划确认为实际执行" ${plans.length?'':'disabled'}>完全执行</button><button class="small" onclick="editPlan()">＋ 安排时间</button></div></div><div class="split"><div><div class="axisHead"><span></span><div style="display:grid;grid-template-columns:repeat(${lanes.length},1fr)">${labels}</div></div><div class="axiswrap${axisHeight===null?'':' axis-custom-height'}" id="axiswrap"${axisHeight===null?'':` style="height:${axisHeight}px"`}><div class="timegrid" id="timegrid">${ticks}${lanes.map((l,i)=>`<div class="lane${l==='plan'&&planSelectMode?' plan-select-mode':''}" style="left:${i*100/lanes.length}%;width:${100/lanes.length}%" ${l==='plan'? 'data-plan-lane onpointerdown="beginPlanSelection(event,this)" ondragover="event.preventDefault();this.classList.add(\'dragover\')" ondragleave="this.classList.remove(\'dragover\')" ondrop="dropTask(event,this)" ondblclick="blankPlan(event,this)"':'data-actual-lane onpointerdown="beginActualSelection(event,this)" ondragover="actualPlanDragOver(event,this)" ondragleave="actualPlanDragLeave(event,this)" ondrop="dropPlanAsActual(event,this)"'}>${l==='plan'?planBlocks(plans):actualBlocks(day)}</div>`).join('')}${day===today()?`<div class="nowline" style="top:${now*SCALE}px"></div>`:''}</div></div><div id="axisHeightGrip" class="axis-height-grip" role="separator" aria-orientation="horizontal" aria-label="调整时间轴高度" aria-valuemin="${AXIS_MIN}" aria-valuemax="${AXIS_MAX}" tabindex="0" title="上下拖动调整高度，双击恢复默认" onpointerdown="beginAxisResize(event)" onkeydown="axisResizeKey(event)" ondblclick="setAxisHeight(null)">拖动调整高度</div><div class="scrollnote">00:00 至次日 00:00 · ${planSelectMode&&mode!=='actual'?'在计划列按住鼠标框选，松开后直接执行。':'拖动左侧计划块可直接调整计划时间；拖到右侧已有无任务工作块时，沿用其时间与状态；原计划保留。【拖动保护修复版】'} 实际列支持框选状态。</div></div><div class="middleaside"><div class="sub"><h3>${dayLabel}概览</h3><div class="overview"><div class="stat">计划任务<b>${plans.filter(p=>!isOptionalTask(task(p.taskId)||{})).length}</b></div><div class="stat">已完成<b>${done}</b></div><div class="stat">待完成<b>${td.length-done}</b></div><div class="stat">待排程<b>${pending}</b></div></div></div><div class="sub"><div class="panelhead"><h3>${dayLabel}任务</h3><button class="small" onclick="editTask()">＋ 添加</button></div>${td.map(t=>taskHTML(t,0)).join('')||`<div class="empty">暂无${dayLabel}任务</div>`}</div>${dailyOptionalHTML()}<div class="sub"><h3>每日目标</h3>${['low','normal','high'].map((g,i)=>{let a=td.filter(t=>t.goal===g);return `<div class="goalrow"><span>${['保底','进度','高能量'][i]}</span><small>${a.filter(t=>t.done).length}/${a.length} 项 · ${fmt(a.reduce((s,t)=>s+t.estimate,0))}</small></div>`}).join('')}<small>目标预算可在设置中调整</small></div><div class="sub"><h3>${weekStart(day)===weekStart(today())?'本周':'所选周'}工作记录</h3><strong style="font-size:19px">${fmt(rangeMins(weekStart(day),addDay(weekStart(day),6)))}</strong>${weekBars(day)}</div></div></div>`;if(old!=null)$('axiswrap').scrollTop=old;else $('axiswrap').scrollTop=day===today()?Math.max(0,(now-180)*SCALE):288;const grip=$('axisHeightGrip');if(grip)grip.setAttribute('aria-valuenow',String(Math.round($('axiswrap').getBoundingClientRect().height)));}
 
 let planSelectMode=false,planSelectionDrag=null;
 function togglePlanSelectMode(){planSelectMode=!planSelectMode;renderCenter()}
