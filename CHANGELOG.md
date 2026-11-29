@@ -1,3 +1,13 @@
+## 2026-11-30 · Research literature module Phase 1 (development branch, not deployed)
+
+- Added an isolated "科研文献" tab to the existing Outlook-inspired Focus & Growth workspace without changing existing task, activity or native sync storage.
+- Added research/core.js with DOI canonicalization, track-specific four-factor scoring, conservative abstract exceptions, journal verification expiry, import checks, append-only recommendation-event merge and local reminder rules.
+- Added working research pages for today's recommendations, library search, unverified candidates, confirmed research interests, and recycle bin; browser-only 08:00 reminder, notes, reader status, interest signals and versioned local research settings.
+- Added ChatGPT prompt copy and explicit GitHub research sync-request copy. These are not automatic ChatGPT message sends or proof of GitHub writes. The public JSON archive is initially empty; no synthetic papers are shipped as recommendations.
+- Separated local research storage from existing production workbench storage; preserve unreadable research data without overwrite; URL and DOM content escaping included.
+- Verification: 33 synthetic core assertions, JS syntax parse of new files and original inline scripts, and minimal DOM smoke test. Real Windows browser, Pages publication and native academic-sync integration remain unverified; do not merge this branch into production without regression acceptance.
+- Codex implementation gaps and test gates: research/HANDOFF_TO_CODEX.md.
+
 ## Mail review V1 — local pipeline candidate (unreleased)
 
 - Connect readonly Gmail/history collection to ephemeral, tool-restricted subscription Codex analysis with schema/semantic checks. Commit batches, summary metadata, allowed task additions and cursor using durable encrypted outboxes, SHA conditions and deduplication.
