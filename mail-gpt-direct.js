@@ -32,6 +32,18 @@
   if(r.confirmationOnly&&!Number.isInteger(feedback?.priority))r.priority=Math.min(4,r.priority+(r.routineSubscription?1:2));
   r.confirmationRuleVersion=1;
  }
+ function visibleMail(records,filter,level,search){
+  return records.filter(r=>(filter==='all'||(filter==='active'?!['ignored','done'].includes(r.status):r.status===filter))&&(level==='all'||r.priority===Number(level))&&[r.subject,r.sender,r.summary].some(x=>normalized(x).includes(normalized(search))));
+ }
+ function bulkDoneIds(records,filter,level,search){
+  if(!['0','1','2','3','4'].includes(level))return [];
+  return visibleMail(records,filter,level,search).filter(r=>!['done','ignored'].includes(r.status)).map(r=>r.id);
+ }
+ function markDone(s,ids){
+  const wanted=new Set(ids);let count=0;
+  for(const r of s.records)if(wanted.has(r.id)&&!['done','ignored'].includes(r.status)){r.status='done';count++;}
+  return count;
+ }
  function shortHash(x){let a=2166136261,b=0x9e3779b9;for(let i=0;i<x.length;i++){a=Math.imul(a^x.charCodeAt(i),16777619);b=Math.imul(b^x.charCodeAt(i),2246822519);}return (a>>>0).toString(16).padStart(8,'0')+(b>>>0).toString(16).padStart(8,'0');}
  function empty(){return {version:1,revision:0,lastSuccess:null,pendingWindow:null,records:[],seen:{},feedback:{},preference:''};}
  function state(raw,now){
@@ -164,7 +176,7 @@
    w.FocusGrowthNotifyTaskChange?.();
    try{renderMetrics();renderRight();renderCenter();renderFooter();renderTaskTimer();}catch(e){notice+=' · 已保存，请刷新界面。';}
   }
-  function change(fn){try{const s=get();fn(s);s.revision++;persist(db,s);req=null;preview=null;notice='已保存。';}catch(e){notice=e.message;}draw();}
+  function change(fn,message='已保存。'){try{const s=get();fn(s);s.revision++;persist(db,s);req=null;preview=null;notice=message;}catch(e){notice=e.message;}draw();}
   async function legacyImport(){
    if(typeof w.fgMailRequest!=='function'){notice='没有可读取的旧版同步服务，原数据未修改。';draw();return;}
    try{const raw=await w.fgMailRequest('state');const before=get(),result=migrateLegacy(before,raw,now());if(!result.imported){notice='没有新增的旧版邮件摘要。';draw();return;}if(!w.confirm('仅复制 '+result.imported+' 条旧版摘要到当前浏览器，不读取 Gmail、不创建任务、不删除旧数据。继续？'))return;need(get().revision===before.revision,'邮件记录已变化，请重试');persist(db,result.state);req=null;preview=null;notice='已保留旧版摘要，未修改原始记录。';}catch(e){notice='旧版摘要迁移未完成：'+e.message;}draw();
@@ -193,6 +205,7 @@
    if(r.questions.length){const inputs=r.questions.map((q,i)=>{make(el,'p',q);const input=make(el,'textarea');input.rows=2;input.maxLength=500;input.value=r.answers[i]||'';return input;});button(el,'保存回答，下次审核生成草稿',()=>change(s=>{let a=s.records.find(x=>x.id===r.id);a.answers=inputs.map(x=>x.value);a.replyDraft=null;}));}
    if(r.replyDraft){const draft=make(el,'textarea');draft.rows=4;draft.value=r.replyDraft;button(el,'复制回复草稿（不发送）',()=>clip(draft));}
    const row=make(el,'div',null,'headrow');const status=make(row,'select');for(const [v,label] of Object.entries(names)){const o=make(status,'option',label);o.value=v;o.selected=v===r.status;}status.onchange=()=>change(s=>{s.records.find(x=>x.id===r.id).status=status.value;});
+   if(active(r))button(row,'标记已处理',()=>change(s=>markDone(s,[r.id]),'邮件已标记为已处理。'));
    const prioritySelect=make(row,'select');for(let p=0;p<=4;p++){const o=make(prioritySelect,'option','P'+p);o.value=p;o.selected=p===r.priority;}prioritySelect.onchange=()=>change(s=>{const a=s.records.find(x=>x.id===r.id);a.priority=Number(prioritySelect.value);s.feedback[a.threadId]={priority:a.priority,sender:a.sender,subject:a.subject};});
   }
   function header(parent,compact,s){
@@ -208,13 +221,21 @@
    if(settingsOpen){const box=make(panel,'div',null,'notice');make(box,'p','范围：Gmail 主要收件箱；推广排除；奖学金、博士培养和实际学术事项优先；普通订阅降一级；普通操作确认邮件降两级，不自动创建核查任务；明确异常安全事件不降级。额外偏好可以直接编辑，无需升级程序。');const edit=make(box,'textarea');edit.rows=4;edit.maxLength=2000;edit.value=s.preference;button(box,'保存额外偏好',()=>change(t=>{t.preference=edit.value.trim();}));button(box,'读取旧版已有摘要（可选）',legacyImport);make(box,'p','邮件摘要、ID、反馈和草稿保留在此浏览器的工作台数据中，不上传公开仓库；新增任务和排程走原私有同步。浏览器数据不是独立加密库，清除站点数据前请导出工作台备份。旧本机邮件数据不会被删除。','muted');}
    if(req){const box=make(panel,'div',null,'notice');make(box,'p','审核范围：'+date(req.windowStart)+' 至 '+date(req.windowEnd)+' · 已知邮件 '+req.knownMessageIds.length+' 封');const ta=make(box,'textarea');ta.readOnly=true;ta.rows=4;ta.value=prompt(req);button(box,'复制审核请求',()=>clip(ta));const link=make(box,'a',' 打开 ChatGPT');link.href='https://chatgpt.com/';link.target='_blank';link.rel='noopener noreferrer';const input=make(box,'textarea');input.rows=7;input.placeholder='粘贴 ChatGPT 返回的完整 JSON';input.value=resultText;input.oninput=()=>{resultText=input.value;if(preview){preview=null;notice='结果已修改，请重新预览。';}};button(box,'预览导入',inspect,'primary small');if(preview){make(box,'p','已审核 '+preview.reviewed+' 封 · 新增任务 '+preview.addedTasks.length+' · 新增排程 '+preview.addedPlans.length+(preview.coverage.complete?' · 完整':' · 未完成，保留审核时间'));for(const t of preview.addedTasks)make(box,'p','任务：'+t.name);for(const p of preview.addedPlans)make(box,'p','排程：'+p.date+' '+String(Math.floor(p.start/60)).padStart(2,'0')+':'+String(p.start%60).padStart(2,'0')+' · '+p.duration+' 分钟');for(const x of preview.warnings)make(box,'p',x,'fg-mail-conflict');button(box,'确认导入并生成任务',apply,'primary small');}}
    const row=make(panel,'div',null,'headrow');const input=make(row,'input');input.placeholder='搜索邮件';input.value=search;const statuses=make(row,'select');for(const [k,v] of [['active','待处理及处理中'],['all','全部'],['done','已处理'],['ignored','已忽略']]){const o=make(statuses,'option',v);o.value=k;o.selected=k===filter;}const levels=make(row,'select');for(const k of ['all','0','1','2','3','4']){const o=make(levels,'option',k==='all'?'所有重要性':'P'+k);o.value=k;o.selected=k===level;}
+   const bulk=button(row,'',()=>{
+    try{
+     const current=get(),ids=bulkDoneIds(current.records,filter,level,search);
+     if(!ids.length){showList();return;}
+     if(!w.confirm('将当前筛选范围内 P'+level+' 的 '+ids.length+' 封邮件全部标记为已处理？不会修改 Gmail、关联任务或排程。'))return;
+     change(s=>markDone(s,ids),'已将 '+ids.length+' 封 P'+level+' 邮件标记为已处理。');
+    }catch(e){notice=e.message;draw();}
+   },'small');
    const list=make(panel,'div');const low=make(panel,'details');low.open=lowOpen;low.ontoggle=()=>{lowOpen=low.open;};const title=make(low,'summary');const lowList=make(low,'div');
-   function showList(){list.replaceChildren();lowList.replaceChildren();const rows=sorted.filter(r=>(filter==='all'||(filter==='active'?active(r):r.status===filter))&&(level==='all'||r.priority===Number(level))&&[r.subject,r.sender,r.summary].some(x=>normalized(x).includes(normalized(search))));rows.filter(r=>r.priority<4).forEach(r=>card(list,r));const lower=rows.filter(r=>r.priority===4);title.textContent='低优先级邮件（'+lower.length+'）';lower.forEach(r=>card(lowList,r));if(!rows.length)make(list,'p','没有符合条件的邮件。','muted');}
+   function showList(){list.replaceChildren();lowList.replaceChildren();const rows=visibleMail(sorted,filter,level,search);const count=bulkDoneIds(sorted,filter,level,search).length;bulk.hidden=level==='all';bulk.disabled=count===0;bulk.textContent='全部标记已处理 P'+level+'（'+count+'）';rows.filter(r=>r.priority<4).forEach(r=>card(list,r));const lower=rows.filter(r=>r.priority===4);title.textContent='低优先级邮件（'+lower.length+'）';lower.forEach(r=>card(lowList,r));if(!rows.length)make(list,'p','没有符合条件的邮件。','muted');}
    input.oninput=()=>{search=input.value;showList();};statuses.onchange=()=>{filter=statuses.value;showList();};levels.onchange=()=>{level=levels.value;showList();};showList();
   }
   w.FocusGrowthMailReview=Object.freeze({refresh:draw});doc.querySelector('[data-page="mail"]')?.addEventListener('click',draw);
   w.addEventListener('fg-task-edit',e=>{const r=get().records.find(x=>x.taskIds.includes(e.detail?.id)),target=doc.querySelector('#modalRoot .modal');if(r&&target){const link=make(target,'a','查看关联邮件：'+r.subject);link.href=core.gmailLink(r);link.target='_blank';link.rel='noopener noreferrer';}});
   draw();
  }
- return Object.freeze({empty,state,request,stage,migrateLegacy,prompt,mount});
+ return Object.freeze({empty,state,request,stage,migrateLegacy,prompt,mount,visibleMail,bulkDoneIds,markDone});
 });
