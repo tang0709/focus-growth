@@ -3,16 +3,18 @@
   var C = window.FGResearchCore;
   var V = window.FGResearchContract, S = window.FGResearchSync;
   var N = window.FGResearchNative;
+  var K = window.FGResearchKnowledge, KU = window.FGResearchKnowledgeUI, knowledgeUI;
   var mount = document.getElementById("research");
-  if (!C || !V || !S || !N || !mount) return;
+  if (!C || !V || !S || !N || !K || !KU || !mount) return;
   document.querySelector('[data-page="research"]').hidden = false;
   var STORE = new URLSearchParams(location.search).get("syncTest") === "1" ? "fg-research-v1-test" : "fg-research-v1";
   function emptyState() {
     return { schemaVersion: 1, papers: [], candidates: [], config: C.clone(C.DEFAULT_CONFIG),
       configHistory: [], configDirty: false, paperDirty: false, reminder: {}, chatUrl: "", remoteRevision: 0,
-      bases: {}, queue: {}, receipts: {}, conflicts: {}, pages: null, native: N.empty() };
+      bases: {}, queue: {}, receipts: {}, conflicts: {}, pages: null, native: N.empty(), knowledge: K.blank() };
   }
   var state = emptyState();
+  var knowledgeDrafts = new Map();
   var storedRaw = null;
   var storeUnreadable = false;
   var nativeSync;
@@ -49,6 +51,7 @@
           state[key] = saved[key];
         });
         V.config(saved.config);
+        if (saved.knowledge !== undefined) state.knowledge = K.validate(saved.knowledge);
         if (saved.native !== undefined) {
           var local = saved.native;
           if (!local || typeof local !== "object" || Array.isArray(local) || typeof local.connected !== "boolean" ||
@@ -95,7 +98,7 @@
   }
   function activeTab() {
     return '<div class="r-tabs">' + [
-      ["today", "今日推荐"], ["library", "文献库"], ["candidates", "待核实与候选"], ["interests", "研究兴趣"], ["recycle", "回收站"]
+      ["today", "今日推荐"], ["library", "文献库"], ["candidates", "待核实与候选"], ["interests", "研究兴趣"], ["questions", "科研问题"], ["relations", "论文关联"], ["reports", "精读报告"], ["research-stats", "科研统计"], ["recycle", "回收站"]
     ].map(function (x) {
       return '<button type="button" data-r-tab="' + x[0] + '" class="' + (ui.tab === x[0] ? "r-active" : "") + '">' + x[1] + '</button>';
     }).join("") + '</div>';
@@ -164,7 +167,7 @@
       '<textarea rows="4" maxlength="20000" data-r-note="' + attr(p.id || C.keyOf(p)) + '">' +
       esc((p.notes || []).filter(function (n) { return n && n.origin === "local"; }).map(function (n) { return n.text || ""; }).join("\n")) +
       '</textarea></label>' + actionButton("save-note", "保存本地笔记", ' data-r-id="' + attr(p.id || C.keyOf(p)) + '"') +
-      '</details>' +
+      '</details>' + knowledgeUI.paperActions(p) +
       (latestEvent ? '<small class="r-muted">最近推荐：' + esc(latestEvent.date || "") + ' · 配置版本 ' +
         esc(latestEvent.configVersion || "?") + '</small>' : "") +
       '</article>';
@@ -300,6 +303,9 @@
   }
   function render() {
     if (!mount) return;
+    for (var form of mount.querySelectorAll("[data-r-k-form]")) {
+      knowledgeDrafts.set(form.dataset.rKForm, Array.from(form.elements).filter(el=>el.name).map(el=>[el.name,el.value]));
+    }
     var drafts = new Map();
     for (var field of mount.querySelectorAll("[data-r-note], [data-r-answers] textarea")) {
       if (field.value !== field.defaultValue) {
@@ -313,7 +319,7 @@
       return [card.dataset.rPaper, Array.from(card.querySelectorAll("details")).indexOf(element)];
     });
     var body = ui.tab === "today" ? today() : ui.tab === "library" ? library() :
-      ui.tab === "candidates" ? candidates() : ui.tab === "interests" ? interests() : recycle();
+      ui.tab === "candidates" ? candidates() : ui.tab === "interests" ? interests() : ui.tab === "recycle" ? recycle() : knowledgeUI.panel(ui.tab);
     mount.innerHTML = '<div class="r-head"><div><h2>科研文献</h2><small>发现 · 验证 · 阅读 · 归档 · 关联研究</small></div>' +
       '<div class="r-right"><span class="r-caption">' +
       (state.configDirty || state.paperDirty ? "存在未同步的本地科研修改" : "本地无待提交更改") + '</span>' +
@@ -321,7 +327,13 @@
       syncStatus() + nativeStatus() +
       activeTab() + (ui.notice ? '<div class="r-notice">' + esc(ui.notice) + '</div>' : "") +
       (ui.lastError ? '<div class="r-warning">' + esc(ui.lastError) + '</div>' : "") + body +
-      '<p class="r-footer">论文元数据和评价可通过公开归档发布。个人笔记、阅读状态和兴趣反馈由独立 Windows 科研范围同步，阅读问答保留在浏览器。</p>';
+      '<p class="r-footer">论文元数据和评价可通过公开归档发布。个人笔记、阅读状态和兴趣反馈由独立 Windows 科研范围同步，阅读问答和第三阶段知识库（问题、关联及精读路径）保留在浏览器，不进入当前云端同步范围。</p>';
+    for (var form of mount.querySelectorAll("[data-r-k-form]")) {
+      for (var [key, value] of knowledgeDrafts.get(form.dataset.rKForm) || []) {
+        var field=form.elements.namedItem(key);
+        if (field && (field.tagName !== "SELECT" || Array.from(field.options).some(o=>o.value===value))) field.value=value;
+      }
+    }
     for (var [id, index] of open) {
       var detail = mount.querySelector('[data-r-paper="' + CSS.escape(id) + '"]')?.querySelectorAll("details")[index];
       if (detail) detail.open = true;
@@ -603,7 +615,12 @@
     if (state.native.connected) nativeSync.cycle();
     return true;
   }
+  function knowledgeAction(action) {
+    try { return action(); } catch (err) { banner("科研知识库操作未完成：" + err.message); }
+  }
   function handleClick(event) {
+    var kb = event.target.closest("[data-r-k-action]");
+    if (kb) return knowledgeAction(()=>knowledgeUI.act(kb.dataset.rKAction,kb.dataset.rKId));
     var tab = event.target.closest("[data-r-tab]");
     if (tab) { ui.tab = tab.getAttribute("data-r-tab"); ui.notice = ""; render(); return; }
     var feedback = event.target.closest("[data-r-feedback]");
@@ -702,6 +719,7 @@
     }
   }
   function handleSubmit(event) {
+    if (event.target.matches("[data-r-k-form]")) return knowledgeAction(()=>knowledgeUI.submit(event.target));
     if (event.target.matches("[data-r-conflicts]")) {
       var kind = event.target.getAttribute("data-r-conflicts"), conflict = state.conflicts[kind];
       if (!conflict) return;
@@ -850,7 +868,8 @@
     transaction(() => handleSubmit(event));
   });
   mount.addEventListener("change", function (event) {
-    if (event.target.matches("[data-r-status],[data-r-candidate]")) transaction(() => handleChange(event));
+    if (event.target.matches("[data-r-k-filter],[data-r-k-question]")) transaction(() => knowledgeAction(()=>knowledgeUI.change(event.target)));
+    else if (event.target.matches("[data-r-status],[data-r-candidate]")) transaction(() => handleChange(event));
   });
   mount.addEventListener("toggle", function (event) {
     var detail = event.target;
@@ -871,6 +890,7 @@
   });
   function remind() { transaction(checkReminder, true); }
   localLoad();
+  knowledgeUI = KU.create({state:()=>state,save,render,copy,notify:banner});
   nativeSync = N.create({transact: transaction, state: () => state, save, render, paper: paperById});
   render();
   fetchRemote();
