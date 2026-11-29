@@ -18,3 +18,66 @@ test('manual review includes authorized school forwards but excludes sensitive c
 test('zero eligible messages completes only after explicit empty import',async()=>{const o=opts({source:source([msg('secret','example@example.invalid','Your verification code is 000000')])});const p=await prep(o);assert.equal(p.request.messages.length,0);const r=await apply(o,p,[]);assert.equal(r.state.checkpoint.historyId,'42');assert.equal(r.state.summary.records.length,0);});
 test('multi-batch manual review leaves final cursor uncommitted until all batches imported',async()=>{const messages=Array.from({length:21},(_,i)=>msg('m'+i)),o=opts({source:source(messages)});const p=await prep(o);const first=await apply(o,p,p.request.messages.map(m=>({...item(m.messageId),tasks:[]})));assert.equal(first.state.scan.position,20);assert.equal(first.state.checkpoint,null);assert.equal(first.state.summary.runState,'idle');const next=opts({source:source(messages),previous:first.state});const p2=await prep(next);assert.equal(p2.request.batch.start,20);const last=await apply(next,p2,p2.request.messages.map(m=>({...item(m.messageId),tasks:[]})));assert.equal(last.state.scan,null);assert.equal(last.state.checkpoint.historyId,'42');});
 test('new meeting generates additive plan with conflict but preserves original task and plan',async()=>{const w=ws();w.plans=[{id:'existing',date:'2026-12-11',start:700,duration:30}];const o=opts({workspace:w}),p=await prep(o);const a={...item(),tasks:[],scheduleEligible:true,meeting:{startLocal:'2026-12-11T14:30:00',endLocal:'2026-12-11T16:30:00',timeZone:'Australia/Melbourne',location:null,url:null,status:'confirmed'}};const r=await apply(o,p,[a]);assert.equal(r.additions.plans.length,1);assert.equal(r.additions.plans[0].start,690);assert.equal(r.additions.plans[0].duration,120);assert.deepEqual(Object.values(r.state.details)[0].conflictIds,['existing']);assert.equal(w.plans.length,1);});
+
+
+test('Primary membership excludes promotions before batching and prioritizes doctoral opportunities',async()=>{
+ const gmail=require('../mail-review/gmail-source'),calls=[];
+ const messages=[
+  {...msg('promo'),labelIds:['INBOX','CATEGORY_PROMOTIONS']},
+  {...msg('ordinary'),labelIds:['INBOX','CATEGORY_PERSONAL']},
+  {...msg('training'),labelIds:['INBOX','CATEGORY_PERSONAL']},
+  {...msg('archived'),labelIds:['CATEGORY_PERSONAL']},
+  {...msg('other'),labelIds:['INBOX','CATEGORY_SOCIAL']}
+ ];
+ messages[2].payload.headers[0].value='Research Workshop: Academic writing';
+ const api=gmail.connect(async(path,p)=>{
+  calls.push({path,p});
+  if(path.endsWith('/profile'))return {historyId:'42'};
+  if(path.endsWith('/messages')){
+   assert.match(p.q,/ in:inbox category:primary -category:promotions$/);
+   return {messages:[{id:'ordinary'},{id:'training'}]};
+  }
+  return messages.find(m=>path.endsWith('/'+m.id));
+ });
+ const first=await api.collect(null,NOW,{primaryOnly:true});
+ assert.deepEqual(first.candidateIds,['ordinary','training']);
+ assert.deepEqual(await api.filterPrimary(messages.map(m=>m.id)),['training','ordinary']);
+ assert.ok(!calls.some(c=>c.p.format==='full'));
+ const p=await prep(opts({source:api}));
+ assert.equal(p.request.batch.total,2);
+ assert.deepEqual(p.request.messages.map(m=>m.messageId),['training','ordinary']);
+});
+test('incremental Primary filtering checks membership, not just history additions',async()=>{
+ const gmail=require('../mail-review/gmail-source');
+ const rows=[msg('main'),{...msg('promo'),labelIds:['INBOX','CATEGORY_PROMOTIONS']},{...msg('social'),labelIds:['INBOX','CATEGORY_SOCIAL']}];
+ const api=gmail.connect(async(path,p)=>{
+  if(path.endsWith('/history'))return {historyId:'44',history:[{messagesAdded:rows.map(m=>({message:{id:m.id}}))}]};
+  if(path.endsWith('/messages'))return {messages:[{id:'main'}]};
+  return rows.find(m=>path.endsWith('/'+m.id));
+ });
+ const state=empty(ZONE);state.checkpoint={historyId:'42',lastSuccess:NOW};
+ const p=await prep(opts({source:api,previous:state}));
+ assert.deepEqual(p.request.messages.map(m=>m.messageId),['main']);
+ assert.equal(p.scan.historyId,'44');
+ assert.equal(state.checkpoint.historyId,'42');
+});
+test('routine Scholar subscription lowers priority once and scholarship notification remains protected from subscription downgrade',async()=>{
+ const digest=msg('digest','Google Scholar Alerts <scholaralerts-noreply@google.com>','论文 3D printing digest');
+ digest.payload.headers[0].value='New related research';
+ const scholarship=msg('grant','office@example.invalid');
+ scholarship.payload.headers[0].value='Scholarship application now open';
+ scholarship.payload.headers.push({name:'List-Unsubscribe',value:'<https://example.invalid/unsubscribe>'});
+ const o=opts({source:source([digest,scholarship])}),p=await prep(o);
+ assert.equal(p.request.messages[0].routineSubscription,true);
+ assert.equal(p.request.messages[1].routineSubscription,false);
+ const r=await apply(o,p,[{...item('digest'),tasks:[],priority:2},{...item('grant'),tasks:[],priority:1}]);
+ assert.equal(r.state.summary.records.find(x=>x.messageId==='digest').priority,3);
+ assert.equal(r.state.summary.records.find(x=>x.messageId==='grant').priority,1);
+});
+test('manual review never fetches full content of a promotion',async()=>{
+ const promotion={...msg('promo'),labelIds:['INBOX','CATEGORY_PROMOTIONS']};
+ const calls=[];
+ const p=await prep(opts({source:{...source([promotion]),getMessage:async(id,format)=>{calls.push(format);return promotion;}}}));
+ assert.deepEqual(p.request.messages,[]);
+ assert.deepEqual(calls,['metadata']);
+});
