@@ -55,9 +55,9 @@
   }
   function qualityText(q) {
     if (!q || !q.verified) return "期刊质量未核实";
-    var part = q.type === "conference" ? ("会议 " + esc(q.tier || "顶级会议")) :
+    var part = q.type === "conference" ? ("会议 " + (q.tier || "顶级会议")) :
       ["期刊", q.casZone ? "中科院" + q.casZone + "区" : "", typeof q.jif === "number" ? "JIF " + q.jif : ""].filter(Boolean).join(" · ");
-    return part + "（" + esc(q.dataYear || "?") + "，核验 " + esc(q.verifiedAt || "?") + "）";
+    return esc(part) + "（" + esc(q.dataYear || "?") + "，核验 " + esc(q.verifiedAt || "?") + "）";
   }
   function scoreText(p, track) {
     var entry = p.evaluations && p.evaluations[track];
@@ -121,7 +121,7 @@
       if (ui.track !== "all" && !(p.evaluations && p.evaluations[ui.track])) return false;
       if (ui.query) {
         var text = [p.title, p.storyTitle, p.doi, p.venue, p.summaryZh,
-          Array.isArray(p.authors) ? p.authors.join(" ") : (p.authors || ""), (p.keywords || []).join(" ")].join(" ").toLowerCase();
+          Array.isArray(p.authors) ? p.authors.join(" ") : (p.authors || ""), Array.isArray(p.keywords) ? p.keywords.join(" ") : ""].join(" ").toLowerCase();
         if (text.indexOf(ui.query.toLowerCase()) < 0) return false;
       }
       return true;
