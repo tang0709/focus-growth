@@ -40,12 +40,27 @@
   return visibleMail(records,filter,level,search).filter(r=>!['done','ignored'].includes(r.status)).map(r=>r.id);
  }
  function markDone(s,ids){
-  const wanted=new Set(ids);let count=0;
-  for(const r of s.records)if(wanted.has(r.id)&&!['done','ignored'].includes(r.status)){r.status='done';count++;}
-  return count;
+  const wanted=new Set(ids),undo=[];
+  for(const r of s.records)if(wanted.has(r.id)&&!['done','ignored'].includes(r.status)){undo.push({id:r.id,messageId:r.messageId||null,status:r.status});r.status='done';}
+  if(undo.length)s.completionUndo=undo;
+  return undo.length;
+ }
+ function undoableDone(s){
+  const current=new Map(s.records.map(r=>[r.id,r]));
+  return (s.completionUndo||[]).filter(e=>{const r=current.get(e.id);return r&&r.status==='done'&&(r.messageId||null)===e.messageId;});
+ }
+ function undoDone(s){
+  const entries=new Map(undoableDone(s).map(e=>[e.id,e.status]));let count=0;
+  for(const r of s.records)if(entries.has(r.id)){r.status=entries.get(r.id);count++;}
+  s.completionUndo=[];return count;
+ }
+ function setMailStatus(s,id,status){
+  need(STATES.includes(status),'无效邮件状态');const r=s.records.find(x=>x.id===id);
+  if(!r||r.status===status)return;
+  r.status=status;s.completionUndo=(s.completionUndo||[]).filter(e=>e.id!==id);
  }
  function shortHash(x){let a=2166136261,b=0x9e3779b9;for(let i=0;i<x.length;i++){a=Math.imul(a^x.charCodeAt(i),16777619);b=Math.imul(b^x.charCodeAt(i),2246822519);}return (a>>>0).toString(16).padStart(8,'0')+(b>>>0).toString(16).padStart(8,'0');}
- function empty(){return {version:1,revision:0,lastSuccess:null,pendingWindow:null,records:[],seen:{},feedback:{},preference:''};}
+ function empty(){return {version:1,revision:0,lastSuccess:null,pendingWindow:null,records:[],seen:{},feedback:{},preference:'',completionUndo:[]};}
  function state(raw,now){
   const s=raw==null?empty():copy(raw);
   need(s.version===1&&Number.isSafeInteger(s.revision)&&s.revision>=0&&Array.isArray(s.records)&&s.records.length<=5000&&obj(s.seen)&&obj(s.feedback),'邮件记录版本或结构不正确，未覆盖');
@@ -54,8 +69,11 @@
   const ids=new Set();
   for(const r of s.records){core.record(r);gid(r.threadId);applyConfirmationRule(r,s.feedback[r.threadId]);need(!ids.has(r.id),'邮件记录重复');ids.add(r.id);need(Array.isArray(r.deadlines)&&Array.isArray(r.questions)&&Array.isArray(r.answers)&&Array.isArray(r.suggestions),'邮件详细记录无效');}
   for(const [id,t] of Object.entries(s.seen)){gid(id);iso(t);}
+  if(!Array.isArray(s.completionUndo))s.completionUndo=[];
+  s.completionUndo=s.completionUndo.filter(e=>obj(e)&&typeof e.id==='string'&&typeof e.messageId==='string'&&['pending','processing','waiting'].includes(e.status)).slice(0,5000);
   const cutoff=Date.parse(now)-7*DAY;
   s.records=s.records.filter(r=>!(r.priority===4&&!r.taskIds.length&&!r.event&&Date.parse(r.receivedAt)<cutoff));
+  s.completionUndo=undoableDone(s);
   const active=new Set(s.records.map(r=>r.messageId));
   for(const [id,t] of Object.entries(s.seen))if(!active.has(id)&&Date.parse(t)<Date.parse(now)-45*DAY)delete s.seen[id];
   return s;
@@ -204,8 +222,8 @@
    const linked=r.taskIds.map(id=>db.tasks.find(t=>t.id===id)).filter(Boolean);if(linked.length)make(el,'p','关联任务：'+linked.map(t=>t.name+(t.done?'（已完成）':'')).join('、'),'muted');
    if(r.questions.length){const inputs=r.questions.map((q,i)=>{make(el,'p',q);const input=make(el,'textarea');input.rows=2;input.maxLength=500;input.value=r.answers[i]||'';return input;});button(el,'保存回答，下次审核生成草稿',()=>change(s=>{let a=s.records.find(x=>x.id===r.id);a.answers=inputs.map(x=>x.value);a.replyDraft=null;}));}
    if(r.replyDraft){const draft=make(el,'textarea');draft.rows=4;draft.value=r.replyDraft;button(el,'复制回复草稿（不发送）',()=>clip(draft));}
-   const row=make(el,'div',null,'headrow');const status=make(row,'select');for(const [v,label] of Object.entries(names)){const o=make(status,'option',label);o.value=v;o.selected=v===r.status;}status.onchange=()=>change(s=>{s.records.find(x=>x.id===r.id).status=status.value;});
-   if(active(r))button(row,'标记已处理',()=>change(s=>markDone(s,[r.id]),'邮件已标记为已处理。'));
+   const row=make(el,'div',null,'headrow');const status=make(row,'select');for(const [v,label] of Object.entries(names)){const o=make(status,'option',label);o.value=v;o.selected=v===r.status;}status.onchange=()=>change(s=>setMailStatus(s,r.id,status.value));
+   if(active(r)){const done=button(row,'✓ 已处理',()=>change(s=>markDone(s,[r.id]),'邮件已标记为已处理，可撤回。'),'small fg-mail-quick');done.title='标记为已处理';}
    const prioritySelect=make(row,'select');for(let p=0;p<=4;p++){const o=make(prioritySelect,'option','P'+p);o.value=p;o.selected=p===r.priority;}prioritySelect.onchange=()=>change(s=>{const a=s.records.find(x=>x.id===r.id);a.priority=Number(prioritySelect.value);s.feedback[a.threadId]={priority:a.priority,sender:a.sender,subject:a.subject};});
   }
   function header(parent,compact,s){
@@ -225,17 +243,18 @@
     try{
      const current=get(),ids=bulkDoneIds(current.records,filter,level,search);
      if(!ids.length){showList();return;}
-     if(!w.confirm('将当前筛选范围内 P'+level+' 的 '+ids.length+' 封邮件全部标记为已处理？不会修改 Gmail、关联任务或排程。'))return;
-     change(s=>markDone(s,ids),'已将 '+ids.length+' 封 P'+level+' 邮件标记为已处理。');
+     change(s=>markDone(s,ids),'已将 '+ids.length+' 封 P'+level+' 邮件标记为已处理，可撤回。');
     }catch(e){notice=e.message;draw();}
-   },'small');
+   },'small fg-mail-quick');
+   const undo=button(row,'↶ 撤回',()=>{const n=undoableDone(get()).length;if(n)change(s=>undoDone(s),'已撤回 '+n+' 封邮件的处理状态。');},'small fg-mail-undo');
+   undo.hidden=undoableDone(s).length===0;undo.title='撤回最近一次单封或批量处理';
    const list=make(panel,'div');const low=make(panel,'details');low.open=lowOpen;low.ontoggle=()=>{lowOpen=low.open;};const title=make(low,'summary');const lowList=make(low,'div');
-   function showList(){list.replaceChildren();lowList.replaceChildren();const rows=visibleMail(sorted,filter,level,search);const count=bulkDoneIds(sorted,filter,level,search).length;bulk.hidden=level==='all';bulk.disabled=count===0;bulk.textContent='全部标记已处理 P'+level+'（'+count+'）';rows.filter(r=>r.priority<4).forEach(r=>card(list,r));const lower=rows.filter(r=>r.priority===4);title.textContent='低优先级邮件（'+lower.length+'）';lower.forEach(r=>card(lowList,r));if(!rows.length)make(list,'p','没有符合条件的邮件。','muted');}
+   function showList(){list.replaceChildren();lowList.replaceChildren();const rows=visibleMail(sorted,filter,level,search);const count=bulkDoneIds(sorted,filter,level,search).length;bulk.hidden=level==='all';bulk.disabled=count===0;bulk.textContent='✓ 全部处理 · '+count;bulk.title='将当前筛选范围的 P'+level+' 邮件标记为已处理';bulk.setAttribute('aria-label',bulk.title+'，共 '+count+' 封');rows.filter(r=>r.priority<4).forEach(r=>card(list,r));const lower=rows.filter(r=>r.priority===4);title.textContent='低优先级邮件（'+lower.length+'）';lower.forEach(r=>card(lowList,r));if(!rows.length)make(list,'p','没有符合条件的邮件。','muted');}
    input.oninput=()=>{search=input.value;showList();};statuses.onchange=()=>{filter=statuses.value;showList();};levels.onchange=()=>{level=levels.value;showList();};showList();
   }
   w.FocusGrowthMailReview=Object.freeze({refresh:draw});doc.querySelector('[data-page="mail"]')?.addEventListener('click',draw);
   w.addEventListener('fg-task-edit',e=>{const r=get().records.find(x=>x.taskIds.includes(e.detail?.id)),target=doc.querySelector('#modalRoot .modal');if(r&&target){const link=make(target,'a','查看关联邮件：'+r.subject);link.href=core.gmailLink(r);link.target='_blank';link.rel='noopener noreferrer';}});
   draw();
  }
- return Object.freeze({empty,state,request,stage,migrateLegacy,prompt,mount,visibleMail,bulkDoneIds,markDone});
+ return Object.freeze({empty,state,request,stage,migrateLegacy,prompt,mount,visibleMail,bulkDoneIds,markDone,undoableDone,undoDone,setMailStatus});
 });
