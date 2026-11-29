@@ -20,7 +20,7 @@
   }
   function questionList(){
    const rows=value().questions.map(q=>'<article class="r-k-row"><div><b>'+esc(q.text)+'</b><small>'+esc(title(q.paperId))+' · '+esc(q.createdAt.slice(0,10))+'</small></div><div class="r-k-actions">'+
-    '<select data-r-k-question="'+esc(q.id)+'" aria-label="科研问题状态">'+options(K.QUESTION_STATES.map(s=>[s,s]),q.status)+'</select>'+btn("task","生成任务拆解指令",q.id)+'</div></article>').join("");
+    '<select data-r-k-question="'+esc(q.id)+'" aria-label="科研问题状态">'+options(K.QUESTION_STATES.map(s=>[s,s]),q.status)+'</select>'+btn("task-open","创建/打开研究任务",q.id)+btn("task","生成任务拆解指令",q.id)+'</div></article>').join("");
    return '<div class="r-intro"><div><h2>科研问题</h2><p>从论文阅读中形成可执行的研究问题，独立追踪，不将思考等同于已完成任务。</p></div></div>'+
     form("question",'<label>来源论文'+selectPaper("paper")+'</label><label>待解决问题<textarea name="text" maxlength="3000" required placeholder="研究假设、疑问或下一步实验"></textarea></label>')+
     (rows||'<p class="r-muted">还没有科研问题。</p>');
@@ -39,6 +39,7 @@
    return '<div class="r-intro"><div><h2>论文关联网络</h2><p>只有确认的关联进入网络，AI 推断需经人工核查。</p></div></div>'+
    '<div class="r-k-filter"><label>焦点论文<select data-r-k-filter="focus">'+options([["","全局网络"],...papers().map(p=>[K.paperKey(p),label(p)])],focus)+'</select></label><label>关联类别<select data-r-k-filter="type">'+options([["all","全部类别"],...K.TYPES.map(t=>[t,t])],type)+'</select></label><label>候选状态<select data-r-k-filter="status">'+options([["all","全部状态"],...K.LINK_STATES.map(t=>[t,t])],linkStatus)+'</select></label></div>'+
    graph()+'<h3>提出关联</h3>'+form("relation",'<label>论文 A'+selectPaper("from",focus)+'</label><label>论文 B'+selectPaper("to")+'</label><label>类型<select name="type">'+options(K.TYPES.map(t=>[t,t]),"方法迁移")+'</select></label><label>来源<select name="origin">'+options([["user","本人"],["ai-proposal","AI建议"]],"user")+'</select></label><label>理由<textarea name="reason" required maxlength="3000"></textarea></label><label>证据位置与限制<textarea name="evidence" maxlength="3000"></textarea></label>')+
+   '<h3>导入 ChatGPT 关联候选</h3><p class="r-muted">将寻找关联返回的 JSON 粘贴到这里。导入时全批验证，重复关联跳过，任何新关联都保持待确认。</p>'+form("relation-import",'<label>关联 JSON<textarea name="json" rows="6" maxlength="650000" required placeholder="粘贴 schemaVersion=1 的 relations JSON"></textarea></label>')+
    '<h3>关联记录</h3>'+(rows||'<p class="r-muted">暂无符合筛选条件的关联。</p>');
   }
   function reports(){
@@ -59,9 +60,16 @@
    '<h3>已确认论文关联与科研问题</h3><p>'+value().links.filter(l=>l.status==="已确认").length+' 条已确认关联 · '+value().questions.filter(q=>q.status==="已解决").length+' / '+value().questions.length+' 个科研问题已解决</p>';
   }
   function panel(tab){return tab==="questions"?questionList():tab==="relations"?relations():tab==="reports"?reports():stats();}
-  function paperActions(p){const id=K.paperKey(p);return '<div class="r-k-actions r-k-paper-actions">'+btn("deep","生成精读指令",id)+btn("find","寻找关联",id)+btn("question-prompt","添加科研问题",id)+'</div>';}
+  function paperActions(p){const id=K.paperKey(p);return '<div class="r-k-actions r-k-paper-actions">'+btn("read-task","创建/打开精读任务",id)+btn("deep","生成精读指令",id)+btn("find","寻找关联",id)+btn("question-prompt","添加科研问题",id)+'</div>';}
   function act(a,id){
    const v=value(),p=papers().find(p=>K.paperKey(p)===id);
+   if(a==="read-task"||a==="task-open"){
+    const q=a==="task-open"?v.questions.find(q=>q.id===id):null;
+    const paper=q?papers().find(x=>K.paperKey(x)===q.paperId):p;
+    if(!paper||a==="task-open"&&!q)throw Error("来源论文或问题不存在");
+    if(!window.FocusGrowthResearchTasks?.open)throw Error("原工作台任务入口暂不可用");
+    return window.FocusGrowthResearchTasks.open({kind:q?"question":"paper",sourceId:q?q.id:K.paperKey(paper),title:q?q.text:label(paper),paperTitle:paper.title,question:q?.text||""}).catch(err=>notify("任务入口未完成："+err.message));
+   }
    if(a==="deep"||a==="find"){if(!p)throw Error("论文不存在");copy(K.prompts(p,papers(),a==="find"?"relations":"deep"));return;}
    if(a==="question-prompt"){
     if(!p)throw Error("论文不存在");
@@ -80,8 +88,9 @@
   }
   function submit(f){
    const data=new FormData(f),get=k=>String(data.get(k)||""),v=value(),now=new Date().toISOString(),id=crypto.randomUUID();
-   let next;
+   let next, message="已保存到本机知识库；未同步至公开或私有仓库。";
    switch(f.dataset.rKForm){
+    case "relation-import":{const result=K.importRelations(v,state().papers,JSON.parse(get("json")),()=>crypto.randomUUID(),now);next=result.value;message="已导入 "+result.added+" 条待确认关联，跳过 "+result.skipped+" 条重复记录。未自动确认或云端同步。";break;}
     case "question":next=K.newQuestion(v,state().papers,get("paper"),get("text"),id,now);break;
     case "relation":next=K.propose(v,state().papers,{from:get("from"),to:get("to"),type:get("type"),reason:get("reason"),evidence:get("evidence")},id,now,get("origin"));break;
     case "report":next=K.report(v,state().papers,get("paper"),get("path"),get("summary"),id,now);break;
@@ -89,7 +98,7 @@
    }
    const prior=state().knowledge;state().knowledge=next;
    if(!save()){state().knowledge=prior;notify("知识库保存失败，请保留输入并重试。");return;}
-   f.reset();notify("已保存到本机知识库；未同步至公开或私有仓库。");
+   f.reset();notify(message);
   }
   function change(e){
    if(e.dataset.rKQuestion){persist(K.setQuestion(value(),e.dataset.rKQuestion,e.value,new Date().toISOString()),"问题状态已保存。");return;}
