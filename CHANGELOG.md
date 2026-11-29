@@ -1,3 +1,7 @@
+## 2026-11-29 · Confirm actual timeline merge
+
+- Require explicit confirmation before committing same-state interval merges, both when dragging an edge and when editing times in the record dialog. Cancel leaves original records unchanged; ordinary edits do not prompt. Source readback verified; live browser interaction not yet verified.
+
 # 2026-11-29 · Actual timeline resize merge
 
 - Outward resize can absorb intersected same-state actual groups with compatible task and plan associations; unrelated records still block edits. Partial intersection absorbs the full compatible group. Original rows are retained in adjustment history, and merged time is counted once. Existing future-time validation and undo path retained.
