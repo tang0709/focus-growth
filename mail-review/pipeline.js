@@ -5,6 +5,7 @@ const {schedule}=require('./scheduler');
 const {parseCalendar,dateTime,hash}=require('./calendar');
 const {screening}=require('./privacy');
 const clone=x=>structuredClone(x);
+const canonical=x=>JSON.stringify(x,function(k,v){return v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(key=>[key,v[key]])):v;});
 const header=(m,key)=>(m.payload?.headers||[]).find(h=>h.name?.toLowerCase()===key)?.value||'';
 const text=(s,n)=>String(s||'').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').slice(0,n);
 const decode=(s,max=65536)=>{guard(typeof s==='string'&&s.length<=max*2&&/^[A-Za-z0-9_=-]*$/.test(s),'mime_encoding_or_size');const b=Buffer.from(s,'base64url');guard(b.length<=max,'mime_size');return b.toString('utf8');};
@@ -23,7 +24,7 @@ async function review({source,analyze,previous,workspace,now,timeZone,trigger='m
  guard(['manual','daily','retry'].includes(trigger)&&typeof requestId==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(requestId),'review_request_invalid');
  guard(workspace&&Array.isArray(workspace.tasks)&&Array.isArray(workspace.plans)&&Array.isArray(workspace.projects),'workspace_required');
  const state=clone(previous||empty(timeZone)),due=manual?{due:false,nextRun:null,dailyKey:null}:schedule(now,timeZone,state.dailyKey);core.snapshot(state.summary);
- if(manual){guard(['prepare','apply'].includes(manual.mode)&&trigger==='manual','manual_mode_invalid');if(manual.mode==='apply'){guard(manual.scan&&Array.isArray(manual.scan.ids),'manual_scan_missing');if(!state.scan){state.privacy={excludedSchool:0,excludedSensitive:0};state.scan=clone(manual.scan);}else guard(JSON.stringify(state.scan)===JSON.stringify(manual.scan),'manual_scan_changed');}}
+ if(manual){guard(['prepare','apply'].includes(manual.mode)&&trigger==='manual','manual_mode_invalid');if(manual.mode==='apply'){guard(manual.scan&&Array.isArray(manual.scan.ids),'manual_scan_missing');if(!state.scan){state.privacy={excludedSchool:0,excludedSensitive:0};state.scan=clone(manual.scan);}else guard(canonical(state.scan)===canonical(manual.scan),'manual_scan_changed');}}
  if(trigger==='daily'&&!due.due&&!state.scan)return {skipped:true};
  if(!state.scan){state.privacy={excludedSchool:0,excludedSensitive:0};const collected=await source.collect(state.checkpoint,now);guard(!collected.requiresGapReview||gapRecoveryApproved===true,'gmail_gap_review_required');const ids=new Set(collected.candidateIds);for(const r of state.summary.records)if(['pending','processing','waiting'].includes(r.status))ids.add(r.messageId);
   if(source.getThread){const threads=new Set(state.summary.records.filter(r=>['pending','processing','waiting'].includes(r.status)).map(r=>state.details[r.id]?.threadId).filter(Boolean));for(const tid of threads){const thread=await source.getThread(tid);for(const m of thread.messages||[])ids.add(m.id);}}
@@ -46,7 +47,7 @@ async function review({source,analyze,previous,workspace,now,timeZone,trigger='m
  // Manual mode never calls a model. The browser receives only identifiers and bounded context.
  if(manual){
   const {nowUtc,...stableContext}=context;
-  const fingerprint=hash(JSON.stringify({scan,revision:state.summary.revision,messages,metadata:[...mailMetadata],stableContext}));
+  const fingerprint=hash(canonical({scan,revision:state.summary.revision,messages,metadata:[...mailMetadata],stableContext}));
   if(manual.mode==='prepare')return {requestId,scan:clone(scan),fingerprint,revision:state.summary.revision,request:{requestId,timeZone,context:{...context,pending:state.summary.records.filter(r=>['pending','processing','waiting'].includes(r.status)).map(r=>({messageId:r.messageId,status:r.status,priority:r.priority,taskIds:r.taskIds}))},messages:messages.map(({messageId,subject,sender,receivedAt,calendar,truncated})=>({messageId,threadId:mailMetadata.get(messageId).threadId,subject,sender,receivedAt,calendar,truncated})),batch:{start:scan.position,total:scan.ids.length,candidates:batch.length,eligible:messages.length}}};
   guard(manual.fingerprint===fingerprint,'manual_request_stale');
  }
