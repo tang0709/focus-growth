@@ -11,6 +11,12 @@
 
 # Changelog
 
+## V0.4 — Preserve split activity records in native backups
+- Align native full-snapshot validation with the current webpage: allow non-overlapping minute intervals within the same ten-minute activity slot. Preserve legacy full-slot records and reject true overlaps, duplicates, invalid dates, non-integer or out-of-slot boundaries.
+- This fixes valid recent browser databases being rejected before encrypted attach backup. It changes no activity values, task completion or elapsed time, and adds no fields to the remote synchronization payload.
+- Validation:11 synthetic boundary/overlap checks and45 native regression checks passed. Private user exports remain local; no personal content is in this commit.
+
+
 ## V0.4 — Recover automatic sync after temporary request failures (2026-11-25)
 - Temporary device-activity request failures no longer disable automatic writeback or strand the browser in read-only mode. Reconcile with native enabled/authorized state while respecting explicit user pause, revocation and invalid identities.
 - Retry transient local connection failures within30 seconds; network-online and foreground events retry immediately. Existing queues, data guards and native rate limits remain intact.
