@@ -8,9 +8,9 @@ $temp=Join-Path ([IO.Path]::GetTempPath()) ('FG-mail-build-'+[Guid]::NewGuid().T
 New-Item -ItemType Directory -Force -Path $destination,$temp | Out-Null
 Push-Location $repo
 try{
-  & node --test tests/mail-review.test.js tests/mail-pipeline.test.js tests/mail-runner.test.js tests/mail-manual.test.js
+  & node --test tests/mail-review.test.js tests/mail-pipeline.test.js tests/mail-runner.test.js tests/mail-manual.test.js tests/mail-gpt-direct.test.js
   if($LASTEXITCODE -ne 0){throw 'Node test failed'}
-  foreach($f in @('sync.js','mail-review.js','mail-review-core.js','mail-review/worker.js','mail-review/pipeline.js')){& node --check $f;if($LASTEXITCODE -ne 0){throw 'JS syntax check failed'}}
+  foreach($f in @('sync.js','mail-review.js','mail-review-core.js','mail-gpt-direct.js','mail-review/worker.js','mail-review/pipeline.js')){& node --check $f;if($LASTEXITCODE -ne 0){throw 'JS syntax check failed'}}
   $build=Join-Path $temp 'build'
   & (Join-Path $PSScriptRoot 'build-mail.ps1') -OutputDirectory $build -RunOfflineTests
   $package=Join-Path $temp 'candidate'
