@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "version": 1,
+  "updatedAt": null,
+  "tracks": {
+    "core": {
+      "label": "核心研究",
+      "weights": {
+        "novelty": 0.25,
+        "relevance": 0.35,
+        "evidence": 0.25,
+        "inspiration": 0.15
+      },
+      "minOverall": 3.5,
+      "minEvidence": 3
+    },
+    "explore": {
+      "label": "跨学科探索",
+      "weights": {
+        "novelty": 0.35,
+        "relevance": 0.15,
+        "evidence": 0.2,
+        "inspiration": 0.3
+      },
+      "minOverall": 3.5,
+      "minEvidence": 3
+    }
+  },
+  "specialAbstract": {
+    "minNovelty": 4.5,
+    "minRelevance": 4.5,
+    "perBatch": 1
+  },
+  "journalVerificationMonths": 12,
+  "retryDays": 90,
+  "dailyTime": "08:00",
+  "snoozeMinutes": 60,
+  "interests": [
+    {
+      "id": "meta",
+      "label": "4D打印机械超材料",
+      "keywords": [
+        "4D printing",
+        "mechanical metamaterials",
+        "programmable structures"
+      ],
+      "track": "core",
+      "enabled": true,
+      "priority": 5,
+      "source": "user"
+    },
+    {
+      "id": "manufacturing",
+      "label": "材料与先进制造",
+      "keywords": [
+        "additive manufacturing",
+        "smart materials",
+        "mechanics"
+      ],
+      "track": "core",
+      "enabled": true,
+      "priority": 4,
+      "source": "user"
+    },
+    {
+      "id": "explore",
+      "label": "仿生与冲击防护",
+      "keywords": [
+        "biomimetics",
+        "impact protection",
+        "adaptive structures"
+      ],
+      "track": "explore",
+      "enabled": true,
+      "priority": 4,
+      "source": "user"
+    }
+  ]
+}

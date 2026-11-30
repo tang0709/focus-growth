@@ -1,3 +1,40 @@
+## 2026-11-30 · Research Phase 3 local full-reading acceptance
+
+- Validate local Windows report bundles with a read-back path receipt and browser SHA-256 checks for the selected PDF, Markdown and figures.
+- Add a private local builder for lawful open-access or user-authorized PDFs and source-attributed figure crops.
+- Allow undo of edits in a provably unsubmitted browser queue while retaining existing protection for attempted or synchronized operations.
+- Verify linked paper and question tasks, timeline gestures, timers, relationships, statistics and the full research stack in Windows Chrome and Edge.
+
+## 2026-11-30 · Phase 3 research workspace (draft, not deployed)
+
+- Added local research questions, confirmed relationship network, research statistics and local Markdown report registry. Added atomic AI-proposed relation JSON import with duplicate skipping and manual confirmation.
+- Research card and question actions open the existing task editor with a deterministic source-linked task ID, suggested estimate and source note. Saving remains explicit; no automatic scheduling or timer start. Existing linked tasks reopen instead of being duplicated.
+- Local knowledge and report paths are excluded from both the public paper archive and Phase 2 private synchronization fields; no new native authorization or production writes.
+- Validation: 45 synthetic knowledge assertions and 3 stubbed task bridge checks passed; all affected JS and original inline scripts parsed. Actual Windows browser, task persistence, timer/drag-and-drop regression, PDF/report integration and production chain remain to be verified.
+
+## 2026-11-30 · Research Windows sync candidate (Phase 2)
+
+- Add a separate Windows research companion, private authorization and signed research browser identity.
+- Stage reading notes, statuses and feedback in independent browser and DPAPI queues. Add manual and local 23:00 processing, per-field conflicts, SHA-conditional updates and verified commit receipts.
+- Keep new reading data out of the public archive projection. Verify the candidate with synthetic Windows Chrome, Edge and native fixtures.
+
+## 2026-11-30 · Research Phase 1 draft continuation
+
+- Integrated the research tab with the latest workbench project archive and expandable dashboard metrics.
+- Added versioned research validation, immutable recommendation history, DOI-based three-way reconciliation, durable connector operations and independent GitHub receipt/Pages verification.
+- Added combined archive filters, quality source and abstract display, private reading answers, and a cross-tab write guard.
+- Verified in isolated Windows Chrome and Edge. The research module remains in draft review.
+
+## 2026-11-30 · Research literature module Phase 1 (development branch, not deployed)
+
+- Added an isolated "科研文献" tab to the existing Outlook-inspired Focus & Growth workspace without changing existing task, activity or native sync storage.
+- Added research/core.js with DOI canonicalization, track-specific four-factor scoring, conservative abstract exceptions, journal verification expiry, import checks, append-only recommendation-event merge and local reminder rules.
+- Added working research pages for today's recommendations, library search, unverified candidates, confirmed research interests, and recycle bin; browser-only 08:00 reminder, notes, reader status, interest signals and versioned local research settings.
+- Added ChatGPT prompt copy and explicit GitHub research sync-request copy. These are not automatic ChatGPT message sends or proof of GitHub writes. The public JSON archive is initially empty; no synthetic papers are shipped as recommendations.
+- Separated local research storage from existing production workbench storage; preserve unreadable research data without overwrite; URL and DOM content escaping included.
+- Verification: 33 synthetic core assertions, JS syntax parse of new files and original inline scripts, and minimal DOM smoke test. Real Windows browser, Pages publication and native academic-sync integration remain unverified; do not merge this branch into production without regression acceptance.
+- Codex implementation gaps and test gates: research/HANDOFF_TO_CODEX.md.
+
 ## Mail review V1 — local pipeline candidate (unreleased)
 
 - Connect readonly Gmail/history collection to ephemeral, tool-restricted subscription Codex analysis with schema/semantic checks. Commit batches, summary metadata, allowed task additions and cursor using durable encrypted outboxes, SHA conditions and deduplication.

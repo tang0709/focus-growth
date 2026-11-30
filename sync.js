@@ -87,11 +87,26 @@
   }
   status='等待本地编辑稳定';error='变化发生在备份期间，未覆盖本地，稍后重试。';return false;
  }
+ function isUnsubmitted(){
+  const operationId=meta.pending?.operationId;
+  if(!operationId||meta.unsubmittedOperation!==operationId||meta.resolutionPrevious)return false;
+  try{
+   const stored=JSON.parse(localStorage.getItem(KEY));
+   return stored?.unsubmittedOperation===operationId&&stored.pending?.operationId===operationId&&!stored.resolutionPrevious;
+  }catch{return false;}
+ }
+ function refreshUnsubmitted(){
+  const latest=project();
+  if(sameData(latest,meta.base)){meta.pending=null;meta.next=null;delete meta.unsubmittedOperation;}
+  else{meta.pending.desired=latest;meta.next=null;}
+  persist();
+ }
  function queue(){
   if(!TEST&&!meta.bound){meta.staged=project();persist();return;}
+  if(!busy&&isUnsubmitted()){refreshUnsubmitted();return;}
   if(meta.pending){const latest=project();if(sameData(latest,meta.pending.desired))meta.next=null;else meta.next={base:copy(meta.pending.desired),desired:latest,operationId:meta.next?.operationId||crypto.randomUUID()};persist();return;}
   const desired=project();if(sameData(desired,meta.base))return;
-  meta.pending={base:copy(meta.base),desired,operationId:meta.next?.operationId||crypto.randomUUID()};meta.next=null;persist();
+  meta.pending={base:copy(meta.base),desired,operationId:meta.next?.operationId||crypto.randomUUID()};meta.unsubmittedOperation=meta.pending.operationId;meta.next=null;persist();
  }
  async function sync(manual=false){
   if(window.FocusGrowthTimelineGesture?.isActive?.())return;
@@ -101,7 +116,12 @@
   try{
    let response=await request('/v1/sync',{manual});if(startedGeneration!==generation)return;if(!response.enabled){enabled=false;status='已暂停';return;}latestRemote=copy(response.state);serverPendingOperation=response.pendingOperationId||null;
    if(!meta.pending&&!response.pending){if(!await applyIncoming(response.state))return;queue();}
-   if(meta.pending){if(meta.resolutionPrevious){response=await request('/v1/resolve',{...meta.pending,clientId,previousOperationId:meta.resolutionPrevious});delete meta.resolutionPrevious;persist();}else response=await request('/v1/changes',{...meta.pending,clientId});}
+   if(isUnsubmitted()){assertFresh();refreshUnsubmitted();}
+   if(meta.pending){
+    if(isUnsubmitted()){delete meta.unsubmittedOperation;persist();}
+    if(meta.resolutionPrevious){response=await request('/v1/resolve',{...meta.pending,clientId,previousOperationId:meta.resolutionPrevious});delete meta.resolutionPrevious;persist();}
+    else response=await request('/v1/changes',{...meta.pending,clientId});
+   }
    if(startedGeneration!==generation)return;latestRemote=copy(response.state);serverPendingOperation=response.pendingOperationId||null;
    status=response.status;last=response.lastSuccess||last;error=response.error||'';conflicts=response.conflicts||[];
    if(status==='已同步'&&!response.pending){if(meta.pending)meta.base=copy(meta.pending.desired);meta.pending=null;persist();const applied=await applyIncoming(response.state);if(!applied)return;queue();if(applied){failures=0;nextAt=Date.now()+(meta.pending?1500:5000);if(meta.pending){clearTimeout(timer);timer=setTimeout(()=>sync(),1500);}}}
@@ -117,7 +137,7 @@
    const removed=(current[col]||[]).filter(r=>!after.has(r.id));
    if(!removed.length)continue;
    const known=new Set([...(meta.base[col]||[]),...(latestRemote?.[col]||[])].map(r=>r.id));
-   if(removed.some(row=>known.has(row.id))||busy||meta.pending){
+   if(removed.some(row=>known.has(row.id))||busy||serverPendingOperation||meta.pending&&!isUnsubmitted()){
     return '撤销会删除已同步或正在同步的项目、任务或排程，受正式同步的禁止自动删除规则保护。此操作未执行';
    }
   }

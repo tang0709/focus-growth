@@ -34,5 +34,25 @@ await test('temporary_activity_failure_recovers_without_losing_auto_writeback',a
 await test('read_only_fallback_recovers_only_when_native_enabled',async()=>{const c=boot(true,false,true);c.authorized=true;await c.s.fgSyncPair();await c.s.fgSyncEnable();c.activityError(Error('session_revoked'));await c.s.fgSyncPair();await c.s.fgSyncReadOnly();c.run(`db.tasks[0].name='SYNTHETIC RECOVERED';completeTask('synthetic',true)`);await c.s.fgSyncManual();assert.equal(c.remote.tasks[0].name,'SYNTHETIC RECOVERED');});
 await test('manual_pause_not_undone_by_readback_or_transport_recovery',async()=>{const c=boot(true,false,true);c.authorized=true;await c.s.fgSyncPair();await c.s.fgSyncEnable();await c.s.fgSyncPause();const before=c.writes;c.enabled=true;c.activityError(Error('Failed to fetch'));await c.s.fgSyncReadOnly();c.run(`db.tasks[0].name='SYNTHETIC REMAIN PAUSED';completeTask('synthetic',true)`);await c.s.fgSyncManual();assert.equal(c.writes,before);});
 await test('online_event_bypasses_old_retry_delay_and_flushes_queue',async()=>{const c=boot();await c.s.fgSyncPair();const fetch=c.s.fetch;c.s.fetch=async()=>{throw Error('Failed to fetch')};c.run(`db.tasks[0].name='SYNTHETIC ONLINE RECOVERY';completeTask('synthetic',true)`);await c.s.fgSyncManual();c.s.fetch=fetch;await c.listeners.online();assert.equal(c.remote.tasks[0].name,'SYNTHETIC ONLINE RECOVERY');assert.equal(c.writes,2);});
+await test('undo_removes_a_never_sent_task_from_the_local_snapshot',async()=>{
+ const c=boot(),key='fg-sync-test-meta-v04';
+ c.run(`undoCapture();db.tasks.push({...db.tasks[0],id:'research-local',timerMs:0});save();FocusGrowthNotifyTaskChange()`);
+ let meta=JSON.parse(c.storage.get(key));assert.equal(meta.unsubmittedOperation,meta.pending.operationId);
+ assert.equal(c.run('undoLastAction()'),true);
+ meta=JSON.parse(c.storage.get(key));assert(!meta.pending.desired.tasks.some(t=>t.id==='research-local'));
+ await c.s.fgSyncPair();assert.equal(c.remote.tasks.length,1);assert.equal(c.remote.tasks[0].id,'synthetic');
+});
+await test('attempted_or_acknowledged_task_is_still_protected_from_undo',async()=>{
+ const c=boot(),key='fg-sync-test-meta-v04';
+ await c.s.fgSyncPair();
+ c.run(`undoCapture();db.tasks.push({...db.tasks[0],id:'research-attempted',timerMs:0});save();FocusGrowthNotifyTaskChange()`);
+ const fetch=c.s.fetch;c.s.fetch=async(url,opts)=>{if(url.endsWith('/changes'))throw Error('synthetic lost reply');return fetch(url,opts)};
+ await c.s.fgSyncManual();
+ assert(!JSON.parse(c.storage.get(key)).unsubmittedOperation);
+ assert.equal(c.run('undoLastAction()'),false);
+ c.s.fetch=fetch;await c.listeners.online();
+ assert(c.remote.tasks.some(t=>t.id==='research-attempted'));
+ assert.equal(c.run('undoLastAction()'),false);
+});
 fs.writeFileSync(path.join(root,'continuous-frontend-results.json'),JSON.stringify({passed:rows.filter(x=>x.pass).length,total:rows.length,tests:rows},null,2));console.log(JSON.stringify(rows));if(rows.some(x=>!x.pass))process.exitCode=1;
 })();
