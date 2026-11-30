@@ -1,8 +1,225 @@
 {
   "schemaVersion": 1,
-  "revision": 0,
-  "updatedAt": null,
-  "papers": [],
+  "revision": 1,
+  "updatedAt": "2026-11-30T02:30:00.000Z",
+  "papers": [
+    {
+      "doi": "10.1002/adma.75697",
+      "sourceUrl": "https://advanced.onlinelibrary.wiley.com/doi/10.1002/adma.75697",
+      "title": "Dynamic Spatial Programming of Active–Active Antagonistic Fiber Architectures for Enhanced Morphing",
+      "storyTitle": "打印路径不变，丝材却能学会不同的变形",
+      "firstOnlineDate": "2026-11-14",
+      "authors": [
+        "Boxi Sun",
+        "Yuxuan Sun",
+        "Zhengchao Du",
+        "Yi Liu",
+        "Yu Xiao",
+        "Xingxiang Li",
+        "Hao Jing",
+        "Weihua Li",
+        "Hongbin Zang",
+        "Shiwu Zhang",
+        "Mujun Li"
+      ],
+      "venue": "Advanced Materials",
+      "keywords": [
+        "4D printing",
+        "rotational multimaterial printing",
+        "liquid crystal elastomer",
+        "active-active antagonism",
+        "programmable morphing"
+      ],
+      "quality": {
+        "type": "journal",
+        "verified": true,
+        "casZone": null,
+        "jif": 29.1,
+        "dataYear": 2025,
+        "source": "https://advanced.onlinelibrary.wiley.com/journal/15214095",
+        "verifiedAt": "2026-11-30"
+      },
+      "evaluations": {
+        "core": {
+          "level": "abstract-exception",
+          "scores": {
+            "novelty": 4.5,
+            "relevance": 4.5,
+            "evidence": null,
+            "inspiration": 5
+          },
+          "reason": "摘要级例外。空间编码与路径几何解耦，直接启发制造过程编程；尚无法独立审查全文中的实验、误差和模型。JIF 年份由 https://portalcientifico.upm.es/en/ipublic/source/10767 交叉核验；DOI 由 https://pubmed.ncbi.nlm.nih.gov/43033097/ 核对。"
+        }
+      },
+      "originalAbstract": "[Brief original abstract excerpt; full abstract at the publisher's article page] Rotational multimaterial printing therefore decouples intra-filament architecture from toolpath geometry and provides a general route to spatially programmable active fibers.",
+      "hook": "不必改变纤维中心线，也可以通过控制丝材内部结构改变热致形变模式。对制造过程编码而言，这比单纯调整外部路径更值得研究。",
+      "summaryZh": "【摘要级例外】研究关注打印路径与内部活性材料分布之间的耦合。作者提出旋转式双材料喷嘴，让受热时自由变形方向相反的两种液晶弹性体（LCE）在同一根丝材内共同固化。旋转角度、旋转速度和流量比例成为新的制造控制变量。摘要报告，在保持纤维中心线不变的情况下，可以产生伸缩、弯曲、卷曲与螺旋等不同形变；在给定对照条件下，双主动材料纤维的曲率约为主动-被动对照的1.6倍，共同固化的界面剥离强度约为依次固化的30倍。作者还报告了网格与曲面等结构演示。这些数值是摘要所述结果，尚未核对原始曲线和试验条件。\n\n【研究价值】核心启发不是直接复制液晶弹性体，而是把可编程性拆成两个相对独立的层次：纤维中心线的空间布局，以及纤维内部的应变场。对于热致变形制造，可以进一步问：即使材料化学组成不变，是否也能利用沉积历史、局部取向、冷却和约束改变内部应变分布？一个可检验的实验是保持外轮廓、质量和几何不变，只改变局部工艺参数，随后比较自由收缩应变、曲率、节点转角与力学响应。若能独立测得局部应变，再由模型预测结构形态，便比单凭最终外形反推工艺更有说服力。\n\n【证据限制】不能把双材料结果直接等同于单材料热塑性材料机制，也不能把界面剥离强度提升解读为整体承载或冲击防护提升。应优先核对材料自由应变曲线、实际截面分布、热循环稳定性、对照组材料比例、曲率的定义及重复试验。需要进一步确认温度窗口、工艺重复性和结构尺度放大后的表现。本轮仅访问到出版社摘要，全文入口重定向至摘要页，因此不计算综合评分及证据质量分。该文值得获得合法全文后精读，不构成已验证的性能预测。",
+      "limitations": "出版社全文入口返回摘要页面；全文、原图、补充材料及原始数据尚未审查。摘要的定量结论仅作作者报告；未发现可检索到的撤稿或更正公告，不等同于完整 Crossmark 审计。",
+      "readingQuestions": {
+        "before": [
+          "若路径几何完全相同，材料内部分布改变后，什么变量决定形变方向？",
+          "共同固化为何可能改变界面性能？如何设计公平对照？",
+          "单材料工艺能否通过沉积历史构造等效应变梯度？"
+        ],
+        "after": [
+          "曲率1.6倍是否在相同自由应变差、几何与温度下得到？",
+          "如何区分喷嘴旋转带来的取向变化与材料体积分数变化？",
+          "如何设计单材料的反证实验，证明工艺编码与外部形状可解耦？"
+        ]
+      },
+      "events": [
+        {
+          "id": "20261130-first-core-10-1002-adma-75697",
+          "date": "2026-11-30",
+          "track": "core",
+          "configVersion": 1,
+          "batchId": "20261130-first-01",
+          "reason": "近期制造过程编码研究，直接启发工艺与结构几何解耦。全文未取得，采用本批唯一摘要级例外。",
+          "evaluation": {
+            "level": "abstract-exception",
+            "scores": {
+              "novelty": 4.5,
+              "relevance": 4.5,
+              "evidence": null,
+              "inspiration": 5
+            },
+            "reason": "摘要级例外。空间编码与路径几何解耦，直接启发制造过程编程；尚无法独立审查全文中的实验、误差和模型。JIF 年份由 https://portalcientifico.upm.es/en/ipublic/source/10767 交叉核验；DOI 由 https://pubmed.ncbi.nlm.nih.gov/43033097/ 核对。"
+          },
+          "quality": {
+            "type": "journal",
+            "verified": true,
+            "casZone": null,
+            "jif": 29.1,
+            "dataYear": 2025,
+            "source": "https://advanced.onlinelibrary.wiley.com/journal/15214095",
+            "verifiedAt": "2026-11-30"
+          },
+          "rules": {
+            "weights": {
+              "novelty": 0.25,
+              "relevance": 0.35,
+              "evidence": 0.25,
+              "inspiration": 0.15
+            },
+            "minOverall": 3.5,
+            "minEvidence": 3,
+            "minNovelty": 4.5,
+            "minRelevance": 4.5
+          }
+        }
+      ],
+      "id": "doi:10.1002/adma.75697",
+      "notes": [],
+      "deletedAt": null
+    },
+    {
+      "doi": "10.1038/s41586-026-11191-2",
+      "sourceUrl": "https://www.nature.com/articles/s41586-026-11191-2",
+      "title": "Scale-rich network-based metamaterials",
+      "storyTitle": "不再重复单胞：让不同尺度的梁共同承受冲击",
+      "firstOnlineDate": "2026-11-11",
+      "authors": [
+        "Csaba Both",
+        "Andrew Yen-Jong Chen",
+        "Ting-Ting Gao",
+        "Niek Mooij",
+        "Mohammad Charara",
+        "Jayna Wadhwa",
+        "Carlos M. Portela",
+        "Albert-László Barabási"
+      ],
+      "venue": "Nature",
+      "keywords": [
+        "scale-rich networks",
+        "mechanical metamaterials",
+        "anisotropy",
+        "impact energy dissipation",
+        "network science",
+        "deformation localization"
+      ],
+      "quality": {
+        "type": "journal",
+        "verified": true,
+        "casZone": null,
+        "jif": 56.1,
+        "dataYear": 2025,
+        "source": "https://www.nature.com/nature/journal-impact",
+        "verifiedAt": "2026-11-30"
+      },
+      "evaluations": {
+        "explore": {
+          "level": "fulltext",
+          "scores": {
+            "novelty": 5,
+            "relevance": 4,
+            "evidence": 4.5,
+            "inspiration": 5
+          },
+          "reason": "正文及方法支持网络生成、等相对密度压缩对照、冲击试验和数值模型；但几何与材料泛化及完整补充数据尚待核对。JIF 由 https://inml-mm.ro/en/multidisciplinary-journals/ 交叉核验；作者与日期由 https://research-portal.uu.nl/en/publications/scale-rich-network-based-metamaterials/ 核对。"
+        }
+      },
+      "originalAbstract": "[Brief original abstract excerpt; full abstract at the publisher's article page] Governed by only two parameters, scale-rich networks span orders of magnitude in structural features, overcoming previous constraints in metamaterial design.",
+      "hook": "把梁长、梁宽、连接度的多尺度分布作为设计变量，借助非均匀结构抑制局部失稳向整体传播。",
+      "summaryZh": "【创新】作者将网络科学中的尺度丰富性引入超材料，放弃必须复制固定单胞的限制。通过迭代生成相交即停止的杆件，并控制杆件厚度的衰减规律，形成跨多个尺度的非均匀网络。初始厚度与衰减指数构成简洁的结构生成参数，结合方向分布控制，可调节宏观各向异性（Fig. 1–2）。\n\n【证据】正文使用光固化打印试件，结合有限元与实验比较方格、蜂窝和Voronoi结构。准静态压缩实验每类3个样品，名义相对密度42%；采用局部孔隙面积变化衡量变形集中程度。在25%宏观应变时，尺度丰富结构的局部化指标不超过0.2，比Voronoi低37%（Fig. 3）。在相对密度40%、初始应变率约100 s⁻¹的落锤实验中，作者报告该结构在所考察参照组之间兼具最高比能量耗散与最低峰值力（Fig. 4）。这说明吸收更多能量与降低峰值载荷不一定互相排斥，但仅限其对照范围。光弹性成像和模拟还被用于考察保护内部载荷的效果（Fig. 6）。\n\n【可迁移思路】这项工作有价值的不是随机生成外观，而是明确提出损伤局部化这一可比较指标。对可变形机械超材料而言，可以考虑将打印激活后的网格节点视为网络节点，将条带视作边。除了均匀调整厚度或单胞尺寸，还可系统改变边的长度、宽度、取向及连通度，研究不同失稳阈值能否阻断贯穿整个试件的塌缩带。建议以相同质量、材料及边界条件比较规则网格与多尺度网格，使用高速图像追踪节点位移，并联合报告吸收能、峰值力、有效压缩行程及变形局部化。此为延伸假设，不是本文已经验证的4D打印结论。\n\n【局限】实验主要为受限的平面网络、特定光固化树脂及加载条件；不能直接外推至热塑性FDM、激活后的三维形态和长期循环冲击。尺度差异也会引入制造分辨率及缺陷敏感性问题。正文文本可读，但出版社PDF截图请求失败，尚未逐图视觉复核或审查完整补充数据。",
+      "limitations": "正文文本及方法已核阅；出版社 PDF 截图受重定向限制，未完成逐图视觉核验、补充材料精读及独立复现实验。结果限于作者试验边界；未发现检索到的撤稿或更正公告。",
+      "readingQuestions": {
+        "before": [
+          "等质量下，非均匀杆件何时能阻断失稳传播而非引起应力集中？",
+          "怎样定量区分局部化变形与均匀变形？",
+          "为什么高能量耗散不能单独证明冲击防护效果更好？"
+        ],
+        "after": [
+          "怎样为FDM最小线宽和节点连接约束修改网络生成算法？",
+          "比较规则与多尺度网格时应匹配质量、体积还是有效行程？",
+          "若结构经历热激活，如何分离几何变化与材料热历史对损伤扩散的影响？"
+        ]
+      },
+      "events": [
+        {
+          "id": "20261130-first-explore-10-1038-s41586-026-11191-2",
+          "date": "2026-11-30",
+          "track": "explore",
+          "configVersion": 1,
+          "batchId": "20261130-first-01",
+          "reason": "网络科学跨学科方法连接多尺度几何、非局部失稳、各向异性与冲击缓冲，提供可检验的新结构设计方向。",
+          "evaluation": {
+            "level": "fulltext",
+            "scores": {
+              "novelty": 5,
+              "relevance": 4,
+              "evidence": 4.5,
+              "inspiration": 5
+            },
+            "reason": "正文及方法支持网络生成、等相对密度压缩对照、冲击试验和数值模型；但几何与材料泛化及完整补充数据尚待核对。JIF 由 https://inml-mm.ro/en/multidisciplinary-journals/ 交叉核验；作者与日期由 https://research-portal.uu.nl/en/publications/scale-rich-network-based-metamaterials/ 核对。"
+          },
+          "quality": {
+            "type": "journal",
+            "verified": true,
+            "casZone": null,
+            "jif": 56.1,
+            "dataYear": 2025,
+            "source": "https://www.nature.com/nature/journal-impact",
+            "verifiedAt": "2026-11-30"
+          },
+          "rules": {
+            "weights": {
+              "novelty": 0.35,
+              "relevance": 0.15,
+              "evidence": 0.2,
+              "inspiration": 0.3
+            },
+            "minOverall": 3.5,
+            "minEvidence": 3,
+            "minNovelty": 4.5,
+            "minRelevance": 4.5
+          }
+        }
+      ],
+      "id": "doi:10.1038/s41586-026-11191-2",
+      "notes": [],
+      "deletedAt": null
+    }
+  ],
   "candidates": [],
   "recommendationEvents": [],
   "journalCache": []
