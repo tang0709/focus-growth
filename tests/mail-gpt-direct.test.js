@@ -119,3 +119,19 @@ test('existing unfinished review windows are not truncated by new overlap policy
  assert.equal(g.reviewWindowInfo(s,r).bufferMinutes,2880);assert.equal(g.reviewWindowInfo(s,r).resuming,true);
  const fresh=g.empty(),first=req(ws(),fresh);assert.equal(g.reviewWindowInfo(fresh,first).initial,true);assert.equal(g.reviewWindowInfo(fresh,first).bufferMinutes,0);
 });
+
+test('direct return prompt authorizes exactly a private UUID-specific target and manual mode stays available',()=>{
+ const w=ws(),s=g.empty(),r=req(w,s);assert.equal(g.validDirectRequest(r),false);assert.ok(!g.prompt(r).includes('sync/mail-direct-inbox/'));
+ r.directReturn=true;assert.equal(g.validDirectRequest(r),true);
+ assert.deepEqual(g.directTarget(r.requestId),{repository:'tang0709/focus-growth-data',branch:'main',path:'sync/mail-direct-inbox/'+ID+'.json'});
+ assert.match(g.prompt(r),/当前为 PRIVATE/);assert.match(g.prompt(r),/禁止自动覆盖不同内容/);assert.throws(()=>g.directTarget('../sync/state'));
+});
+test('private result validates request, coverage and revision; replay is rejected, existing workspace is preserved',()=>{
+ const w=ws(),s=g.empty(),r=req(w,s);r.directReturn=true;const raw=result(r,[item()]);const response={ready:true,result:raw};
+ const out=g.directStage(w,s,r,response,NOW);
+ assert.equal(out.addedTasks.length,1);assert.deepEqual(out.workspace.activity,w.activity);assert.deepEqual(out.workspace.taskTimer,w.taskTimer);
+ assert.equal(w.tasks.length,0);assert.throws(()=>g.directStage(out.workspace,out.state,r,response,NOW));
+ assert.throws(()=>g.directStage(w,s,r,{ready:false},NOW));
+ assert.throws(()=>g.directStage(w,s,r,{ready:true,result:raw.replace(ID,'bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee')},NOW));
+ assert.throws(()=>g.directStage(w,s,r,{ready:true,result:result(r,[item()],{candidateCount:2})},NOW));
+});
