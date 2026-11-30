@@ -242,6 +242,8 @@ window.FocusGrowthNotifyTaskChange=dirty;
  window.fgMailRequest=async(action,body)=>{
   if(TEST&&new URLSearchParams(location.search).get('mailSynthetic')!=='1')throw Error('mail_unavailable_in_legacy_synthetic_service');
   if(!session||stale||metaCorrupt||persistenceFailed)throw Error('mail_session_unavailable');
+  if(action==='directCapability'&&body===undefined)return request('/v1/mail/direct-capability');
+  if(action==='directResult'&&body&&Object.keys(body).length===1&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(body.requestId))return request('/v1/mail/direct-result',{requestId:body.requestId});
   if(action==='state'&&body===undefined)return request('/v1/mail/state');
   if(action==='manualPrepare'&&body&&Object.keys(body).length===0)return request('/v1/mail/manual-prepare',{});
   if(action==='manualRetry'&&body&&Object.keys(body).length===0)return request('/v1/mail/manual-retry',{});
