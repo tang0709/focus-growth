@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "revision": 1,
-  "updatedAt": "2026-11-30T02:30:00.000Z",
+  "revision": 2,
+  "updatedAt": "2026-12-01T08:17:06.639Z",
   "papers": [
     {
       "doi": "10.1002/adma.75697",
@@ -216,6 +216,219 @@
         }
       ],
       "id": "doi:10.1038/s41586-026-11191-2",
+      "notes": [],
+      "deletedAt": null
+    },
+    {
+      "doi": "10.1038/s41467-026-79348-1",
+      "sourceUrl": "https://www.nature.com/articles/s41467-026-79348-1",
+      "title": "4D printing of multi-state pH-responsive microstructures",
+      "storyTitle": "同一个刺激，为什么能让同一根梁向两个相反的方向弯曲？",
+      "firstOnlineDate": "2026-11-18",
+      "authors": [
+        "H. B. Duc Tran",
+        "Philipp Mainik",
+        "Santiago Gomez Melo",
+        "Lilliana Flórido Martins",
+        "Ulrich S. Schwarz",
+        "Christoph A. Spiegel",
+        "Eva Blasco"
+      ],
+      "venue": "Nature Communications",
+      "keywords": [
+        "4D printing",
+        "deep eutectic systems",
+        "bidirectional actuation",
+        "hyperelasticity",
+        "multiphoton printing"
+      ],
+      "quality": {
+        "type": "journal",
+        "verified": true,
+        "casZone": null,
+        "jif": 18.1,
+        "dataYear": 2025,
+        "source": "https://www.nature.com/ncomms/journal-impact",
+        "verifiedAt": "2026-12-01"
+      },
+      "evaluations": {
+        "core": {
+          "level": "fulltext",
+          "scores": {
+            "novelty": 4.5,
+            "relevance": 4,
+            "evidence": 4,
+            "inspiration": 5
+          },
+          "reason": "两种主动材料与实测溶胀驱动模型结合，直接启发形变预测；微尺度化学驱动与热塑性FDM有差异。正文及方法见 https://pmc.ncbi.nlm.nih.gov/articles/PMC13782484/ ；元数据复核 https://pubmed.ncbi.nlm.nih.gov/43052297/ ；2025 JIF交叉核验 https://referencecitationanalysis.com/InCiteJournalInfo?id=17180 。"
+        }
+      },
+      "originalAbstract": "[Unmodified abstract excerpt, not the complete abstract. Tran et al., Nature Communications (2026), DOI: 10.1038/s41467-026-79348-1; CC BY 4.0: https://creativecommons.org/licenses/by/4.0/] The printed 3D microstructures show pronounced and reversible pH-responsive actuation with high cycling stability.",
+      "hook": "利用两种材料的相反溶胀响应改变弯曲方向，并用独立测得的自由变形参数预测整体形态。",
+      "summaryZh": "【创新与方法】论文将两种可聚合深共熔体系用于多光子激光打印，使含咪唑基和含膦酸基的网络在酸碱环境中产生互补的溶胀行为。两层结合后，改变酸碱度即可使弯曲方向反转，接近中性时则接近直线。材料实验与结构实验分开进行，之后使用实测溶胀比驱动超弹性有限元计算，而不是为每种目标形态重新调整参数。作者通过微型指针及多臂结构说明这一设计可以扩展到较复杂的运动模式。\n\n【证据与定量结果】两种体系报告的最大溶胀程度分别为66%和73%，均以初始模型尺寸为参照；这不是宏观结构拉伸应变。作者用纳米压痕测量材料力学性质，考察打印条件对弹性模量的影响，并在不同酸碱度下测试双层梁形态。模型在给定材料溶胀参数及边界条件后可再现主要变形方向，实验与计算仍存在梁间差异。有关形态预测及偏差见正文Fig. 4；具体实验与仿真设置见方法和补充材料。本文证据支持所研究微结构的预测性设计，但不能证明任意尺度的结构都具有相同预测精度。\n\n【科研启发】可将该验证逻辑迁移至热致4D打印：先用独立试件测量不同工艺条件下的自由收缩与材料刚度，再依据路径位置、沉积方向、节点约束建立结构模型，用没有参与参数标定的完整网格测试预测。尤其值得设计反例：使两组试件自由收缩量相近但厚度方向分布不同，观察其最终曲率与节点转角是否显著不同。如此可检验平均应变是否足以解释整体形态，而非依靠拟合最终形状来支持机制。\n\n【局限】酸碱驱动的微尺度溶胀与FDM热致收缩不是同一种物理机制，不能直接移植材料参数或数值结果。本文采用的近似各向同性体积变化也未必适用于具有沉积方向性的热塑性结构。本轮已核阅正文、方法及主要图注，未逐项审查补充数据、原始图像和长期疲劳性能。建议精读时重点检查本构假设、独立测量与模型验证之间是否存在信息重叠，以及界面质量对实际偏差的影响。",
+      "limitations": "已核阅开放全文正文、方法及图注，未逐项复核补充材料或独立复现。正文确认CC BY 4.0许可；仅归档简短原文摘录。未检索到撤稿或更正公告，不等于完整撤稿数据库审计。",
+      "readingQuestions": {
+        "before": [
+          "两种自由变形材料在同一刺激下如何改变曲率符号？",
+          "要预测双层梁形态，需要独立测量哪些材料参数？",
+          "如何设计试验区分平均收缩与厚度方向应变梯度？"
+        ],
+        "after": [
+          "正文模型为何可不针对最终形状再拟合？",
+          "模型与实验的梁间差异可能来自哪些制造变量？",
+          "怎样在热塑性FDM网格中设计独立标定和盲预测试验？"
+        ]
+      },
+      "events": [
+        {
+          "id": "20261201-default-01-core-79348",
+          "date": "2026-12-01",
+          "track": "core",
+          "configVersion": 1,
+          "batchId": "20261201-default-01",
+          "reason": "近30天正文可读研究，独立测量自由变形参数再预测结构形态的证据链具有直接方法迁移价值。",
+          "evaluation": {
+            "level": "fulltext",
+            "scores": {
+              "novelty": 4.5,
+              "relevance": 4,
+              "evidence": 4,
+              "inspiration": 5
+            },
+            "reason": "两种主动材料与实测溶胀驱动模型结合，直接启发形变预测；微尺度化学驱动与热塑性FDM有差异。正文及方法见 https://pmc.ncbi.nlm.nih.gov/articles/PMC13782484/ ；元数据复核 https://pubmed.ncbi.nlm.nih.gov/43052297/ ；2025 JIF交叉核验 https://referencecitationanalysis.com/InCiteJournalInfo?id=17180 。"
+          },
+          "quality": {
+            "type": "journal",
+            "verified": true,
+            "casZone": null,
+            "jif": 18.1,
+            "dataYear": 2025,
+            "source": "https://www.nature.com/ncomms/journal-impact",
+            "verifiedAt": "2026-12-01"
+          },
+          "rules": {
+            "weights": {
+              "novelty": 0.25,
+              "relevance": 0.35,
+              "evidence": 0.25,
+              "inspiration": 0.15
+            },
+            "minOverall": 3.5,
+            "minEvidence": 3,
+            "minNovelty": 4.5,
+            "minRelevance": 4.5
+          }
+        }
+      ],
+      "id": "doi:10.1038/s41467-026-79348-1",
+      "notes": [],
+      "deletedAt": null
+    },
+    {
+      "doi": "10.1038/s41467-026-78743-y",
+      "sourceUrl": "https://www.nature.com/articles/s41467-026-78743-y",
+      "title": "Impact-stiffening materials modulated by host–guest interactions in polypseudorotaxanes",
+      "storyTitle": "抗冲击材料不一定需要更强的化学键，只需要来不及解开的分子连接",
+      "firstOnlineDate": "2026-11-26",
+      "authors": [
+        "Menghao Ji",
+        "Xue Wang",
+        "Jiheng Hu",
+        "Siyu Jin",
+        "Jianfei Ma",
+        "Dianteng Zhao",
+        "Haiyun Zhang",
+        "Bo Zheng",
+        "Feng Wang",
+        "Lingyan Gao"
+      ],
+      "venue": "Nature Communications",
+      "keywords": [
+        "impact stiffening",
+        "host–guest interactions",
+        "polypseudorotaxanes",
+        "kinetic mismatch",
+        "strain rate"
+      ],
+      "quality": {
+        "type": "journal",
+        "verified": true,
+        "casZone": null,
+        "jif": 18.1,
+        "dataYear": 2025,
+        "source": "https://www.nature.com/ncomms/journal-impact",
+        "verifiedAt": "2026-12-01"
+      },
+      "evaluations": {
+        "explore": {
+          "level": "fulltext",
+          "scores": {
+            "novelty": 5,
+            "relevance": 3.5,
+            "evidence": 4,
+            "inspiration": 5
+          },
+          "reason": "通过竞争客体、锁定轮烷对照、流变及冲击试验建立时间尺度解释；固态解离动力学仍未直接测量。出版社Article in Press全文 https://www.nature.com/articles/s41467-026-78743-y_reference.pdf ；英文索引交叉核对 https://themorning.science/story/impact-stiffening-materials-modulated-by-host-guest-interactions-in-polypseudoro-0daecbe41e943dce ；Crossref直连失败，二次核验独立性有限。JIF交叉核验 https://referencecitationanalysis.com/InCiteJournalInfo?id=17180 。"
+        }
+      },
+      "originalAbstract": "[Unmodified abstract excerpt, not the complete abstract. Ji et al., Nature Communications (2026), DOI: 10.1038/s41467-026-78743-y; CC BY-NC-ND 4.0: https://creativecommons.org/licenses/by-nc-nd/4.0/; noncommercial use only.] The material also exhibits self-healing, reprocessability, and strong adhesion.",
+      "hook": "利用分子连接的解离时间与加载时间之间的差异实现速率响应，而不是仅依赖更强的结合。",
+      "summaryZh": "【创新与方法】文章将冲击硬化问题转化为分子网络的时间尺度设计。柱芳烃大环与聚硫辛酸侧链形成可逆的假轮烷连接：缓慢变形时，连接有时间脱离并重组；加载足够快时，其解离过程受到时间限制，网络表现出更高的动态刚度。作者通过竞争客体扰动及永久机械互锁结构等对照，检验可逆穿套与解套过程是否为速率响应的必要组成，而非仅依据大环的存在作出机制判断。\n\n【证据与定量结果】作者报告25°C、0.1至100 Hz频率范围内储能模量增加48倍。在16 g钢球、50 cm落高的特定实验中，报告的能量吸收比例为93.9%。这些分别是流变与落球试验的结果，不能将模量倍数当作冲击强度倍数。正文Fig. 5还给出了力随时间变化的对照。竞争客体干扰实验为主客体结构参与速率响应提供证据，但固态网络内实际解离时间并未直接测出；作者将Deborah数的分析定位为半定量机制支持，而非决定性证明。\n\n【科研启发】将分子松弛时间的概念迁移到结构尺度，可建立新的可检验设计问题：同一种结构在缓慢压缩与快速碰撞下，是否能够因几何重构、黏弹性或局部失稳的特征时间不同而呈现不同传力模式？可以在质量、几何及材料一致时改变加载速度，测量力峰值、接触历时、回弹及残余形变，并引入无重构对照，分析降低峰值力是否只是增加接触时间造成的。若存在材料或结构特征时间与冲击持续时间相近的响应转变，应通过独立速度扫描确认，而不是从一次落球结果推断普遍阈值。这里是跨尺度研究假设，并非原论文验证了机械超材料。\n\n【局限】高频小振幅流变测试与大变形瞬态冲击的加载条件不同；分子解离、链缠结及其他网络松弛可能共同参与实际响应，能量吸收比例也依赖试验装置和边界。本轮取得已接收稿正文及图注文本，出版社PDF截图失败，未完成逐图视觉核对及补充材料审查。正式排版版本发布后应重新检查实验曲线、循环寿命及量化机制。",
+      "limitations": "Article in Press正文文本已核阅，PDF截图失败，未核阅完整补充材料。作者明确指出固态解离动力学尚未直接测量。英文聚合索引仅交叉核对元数据，Crossref直连失败。未检索到撤稿或更正公告。接收稿许可CC BY-NC-ND 4.0，英文只保留未改动的短摘录，非商业使用。",
+      "readingQuestions": {
+        "before": [
+          "材料的静态柔软与动态硬化是否一定互相矛盾？",
+          "分子连接的松弛时间与外部加载时间如何共同决定力学响应？",
+          "储能模量升高能否单独证明冲击防护性能改善？"
+        ],
+        "after": [
+          "竞争客体与永久互锁对照分别排除了哪些解释？",
+          "固态解离时间未直接测量时，如何进一步验证动力学锁定？",
+          "如何设计不同冲击速度实验以区分材料硬化与几何重构贡献？"
+        ]
+      },
+      "events": [
+        {
+          "id": "20261201-default-01-explore-78743",
+          "date": "2026-12-01",
+          "track": "explore",
+          "configVersion": 1,
+          "batchId": "20261201-default-01",
+          "reason": "近7天研究，引入时间尺度失配这一与传统几何设计不同的抗冲击机制，具有跨学科迁移价值。",
+          "evaluation": {
+            "level": "fulltext",
+            "scores": {
+              "novelty": 5,
+              "relevance": 3.5,
+              "evidence": 4,
+              "inspiration": 5
+            },
+            "reason": "通过竞争客体、锁定轮烷对照、流变及冲击试验建立时间尺度解释；固态解离动力学仍未直接测量。出版社Article in Press全文 https://www.nature.com/articles/s41467-026-78743-y_reference.pdf ；英文索引交叉核对 https://themorning.science/story/impact-stiffening-materials-modulated-by-host-guest-interactions-in-polypseudoro-0daecbe41e943dce ；Crossref直连失败，二次核验独立性有限。JIF交叉核验 https://referencecitationanalysis.com/InCiteJournalInfo?id=17180 。"
+          },
+          "quality": {
+            "type": "journal",
+            "verified": true,
+            "casZone": null,
+            "jif": 18.1,
+            "dataYear": 2025,
+            "source": "https://www.nature.com/ncomms/journal-impact",
+            "verifiedAt": "2026-12-01"
+          },
+          "rules": {
+            "weights": {
+              "novelty": 0.35,
+              "relevance": 0.15,
+              "evidence": 0.2,
+              "inspiration": 0.3
+            },
+            "minOverall": 3.5,
+            "minEvidence": 3,
+            "minNovelty": 4.5,
+            "minRelevance": 4.5
+          }
+        }
+      ],
+      "id": "doi:10.1038/s41467-026-78743-y",
       "notes": [],
       "deletedAt": null
     }
