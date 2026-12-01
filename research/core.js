@@ -220,7 +220,7 @@
     });
     var instruction = [
       "你正在固定的科研文献推荐对话中。请基于下列用户已确认的研究配置实施一次论文检索与推荐。",
-      "操作顺序：1. 只读核对 GitHub 仓库 tang0709/focus-growth 的 research/data/config.json、papers.json，确认所附配置与 GitHub 一致；2. 核实论文来源并生成可供网页验证导入的 JSON；3. 如实说明导入和公开归档仍由用户发起。",
+      "操作顺序：1. 使用已授权 GitHub 连接器读取 tang0709/focus-growth 的 main 提交及该提交下 research/data/config.json、papers.json，确认配置与网页一致、核对历史和回收站；2. 检索、核验并按规则评价论文；3. 本次推荐请求已授权将通过验证的公开论文推荐结果直接归档，无须用户复制 JSON 或再次确认。",
       "不要声称已同步、已阅读全文、期刊已核验或已归档，除非确有相应证据。",
       pending ? "重要：网页存在未同步本地配置。必须先写入并验证 research/data/config.json，请停止推荐，等待用户提供已核验的配置。" : "网页配置无待同步改动；如与 GitHub 文件内容或版本不一致，停止推荐并通知用户刷新。",
       "模式：" + (mode || "default") + (topic ? "。指定主题：" + topic : "") + "。默认两篇依次为核心研究和跨学科探索，类别分别排序。一篇双类别论文每批只能占一个名额。",
@@ -231,8 +231,8 @@
       "摘要级例外仅当创新性和相关性均≥4.5，每批最多1篇；证据质量和综合分严格N/A，不得虚构全文阅读。",
       "每篇中文摘要约600–900字，附反常识故事标题、英文原标题、DOI、方法、定量结果、证据与限制、阅读前3问、阅读后3问。",
       "检索来源以期刊/论文官方英文页面等可核验来源为主；不使用简体中文网站；参考文献的真实性进行二次确认；在所有结论中区分事实与推断。",
-      "同 DOI 同一主记录，多次推荐单独创建事件。重荐原则上间隔至少90天且未精读。回收站论文绝不自动重荐。不得改动网页任务数据。",
-      "按 research/SCHEMA.md 生成可粘贴的 {schemaVersion:1,papers:[...]}，每个正式推荐事件提供 id、date、track、configVersion、batchId、reason，同批使用同一个 batchId。提供 originalAbstract、summaryZh、readingQuestions.before 和 after；只输出有权复制的英文摘要。找不到必要来源或摘要的文献保留为待核实候选。用户将从网页确认所需公开写入。",
+      "同 DOI 同一主记录，多次推荐单独创建事件。重荐原则上间隔至少90天且未精读。网页 DOI 索引和 GitHub 任一方显示已完成、已删除或最近90天推荐过的论文均排除。回收站论文绝不自动重荐。不得改动网页任务数据。",
+      "按 research/SCHEMA.md 生成 {schemaVersion:1,papers:[...]}，每个正式推荐事件提供 id、date、track、configVersion、batchId、reason，同批使用同一个 batchId。提供 originalAbstract、summaryZh、readingQuestions.before 和 after；只保存有权复制的英文摘要。找不到必要来源或摘要的文献保留为待核实候选。\n仅允许通过 GitHub 连接器更新 tang0709/focus-growth 的 main 分支 research/data/papers.json；严禁修改配置、私有仓库、任务、邮件、权限或凭据，严禁公开个人笔记、阅读状态、兴趣反馈、回答及本地文件路径。\n读取正式仓库 research/core.js、contract.js、sync.js，使用当前规则校验导入、构造历史快照并执行公开投影；保留既有主记录、历史事件、回收站及候选，不得覆盖既有用户数据。仅在新增有效记录或事件时递增 revision 并更新时间。写入前再次读取最新 main 配置及归档文件，若配置不一致、归档基线 SHA 改变或有冲突则停止，不盲目覆盖。update_file 必须使用已核对的原始文件 blob SHA 条件写入。提交后按实际 commit SHA 回读并核对完整 JSON、blob SHA、唯一变更文件与 main 归属，核实后才能声称归档成功；Pages 部署与 GitHub 归档分别说明。\n成功时返回论文简报、实际提交 SHA 和工作台链接，不输出需要用户复制的长 JSON。若 GitHub 连接器不可用或无写权限，但已成功核验当前配置及历史记录，则保留原始合规 JSON 作为手动导入备用；配置、历史核验失败或并发冲突时停止。",
       "本次网页配置 JSON：" + JSON.stringify(opts),
       "当前网页可见 DOI 索引（仍须以GitHub为准）：" + JSON.stringify(canonical)
     ];

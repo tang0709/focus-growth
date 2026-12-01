@@ -1,3 +1,9 @@
+## 2026-12-01 · Direct research recommendation return
+
+- Recommendation prompts authorize the connected ChatGPT to validate and conditionally append the public archive, then verify the actual commit. Manual JSON import remains a fallback; configuration/archival conflicts block recommendation.
+- Idle visible Today/Library views automatically detect changed Pages archives and use the existing validated GitHub refresh, without publishing private reading fields or changing local task data. Defer polling during edits, pending changes or dialogs; preserve recommendation mode and topic.
+- Update resource versions. Core prompt and synthetic refresh guards verified; real browser regression remains to be checked.
+
 ## 2026-11-30 · Research Phase 3 local full-reading acceptance
 
 - Validate local Windows report bundles with a read-back path receipt and browser SHA-256 checks for the selected PDF, Markdown and figures.

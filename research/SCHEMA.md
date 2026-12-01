@@ -64,6 +64,10 @@ The synthetic paper is explicitly NOT eligible for formal recommendations becaus
 
 Paste `{"schemaVersion":1,"papers":[...]}` in the import dialog. Imports can supply publication metadata, evaluations and events. They preserve user-owned status, feedback, deletion, completion, notes and answers. Candidate entries become recommended only when a valid event is present. A validation error rejects the entire batch. Existing local data is retained if its historical events lack the snapshots required for public sync. Such records require an evidence-backed migration before publication.
 
+## Direct recommendation return (2026-12-01)
+
+A recommendation instruction explicitly authorizes the connected ChatGPT to append verified public recommendations to `research/data/papers.json` on `main` only. Read and compare the current configuration and archive, validate with `contract.js` and public projection, preserve prior records and events, use conditional blob SHA update, and verify the exact commit/readback before reporting success. Never publish private reading data or change tasks, credentials, configuration, or other files. Stop on mismatch or concurrent modification. Manual JSON import is retained only as a fallback when a verified recommendation cannot be written by the connector. Browser refresh remains independently validated; the idle, visible Today/Library view polls Pages for a changed archive and then invokes the existing coherent GitHub refresh. Pending local edits or conflicts defer automatic refresh. This is not an autonomous scheduler or an AI API.
+
 ## Data synchronization and trust
 
 1. Refresh remote data. The browser reads a coherent GitHub `main` snapshot pinned to a commit and reads both Pages files independently. Failed or invalid reads keep validated local data and the last verified Pages snapshot. Without a GitHub baseline, validated Pages can populate a clean local view.

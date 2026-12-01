@@ -214,7 +214,7 @@
       '<input id="r-topic" placeholder="可选：指定研究主题" aria-label="研究主题">' +
       actionButton("recommend", "生成并复制推荐指令", ' class="r-primary"') +
       actionButton("open-chat", "打开 ChatGPT") + '</div>' +
-      '<p class="r-muted">将复制的指令粘贴到 ChatGPT 对话并发送。配置改动须先核验 GitHub 提交回执。</p>' +
+      '<p class="r-muted">将复制的推荐指令粘贴到固定 ChatGPT 对话并发送。已核验的推荐由 ChatGPT 直接归档；返回网页后自动拉取新结果，无须复制论文 JSON。配置与公开归档有待提交改动时须先处理。</p>' +
       '<div class="r-cards">' + (selected.length ? selected.map(function (x) { return paperCard(x.paper, x.event.track); }).join("") :
       '<div class="r-empty">尚未生成第一批论文推荐。这里不会预装虚构文献。通过推荐指令启动 ChatGPT 的真实检索。</div>') + '</div>';
   }
@@ -303,6 +303,10 @@
   }
   function render() {
     if (!mount) return;
+    var previousMode = mount.querySelector("#r-mode");
+    var previousTopic = mount.querySelector("#r-topic");
+    if (previousMode) ui.mode = previousMode.value;
+    if (previousTopic) ui.topic = previousTopic.value;
     for (var form of mount.querySelectorAll("[data-r-k-form]")) {
       knowledgeDrafts.set(form.dataset.rKForm, Array.from(form.elements).filter(el=>el.name&&el.type!=="file").map(el=>[el.name,el.value]));
     }
@@ -328,6 +332,9 @@
       activeTab() + (ui.notice ? '<div class="r-notice">' + esc(ui.notice) + '</div>' : "") +
       (ui.lastError ? '<div class="r-warning">' + esc(ui.lastError) + '</div>' : "") + body +
       '<p class="r-footer">论文元数据和评价可通过公开归档发布。个人笔记、阅读状态和兴趣反馈由独立 Windows 科研范围同步，阅读问答和第三阶段知识库（问题、关联及精读路径）保留在浏览器，不进入当前云端同步范围。</p>';
+    var nextMode = mount.querySelector("#r-mode"), nextTopic = mount.querySelector("#r-topic");
+    if (nextMode) nextMode.value = ui.mode;
+    if (nextTopic) nextTopic.value = ui.topic;
     for (var form of mount.querySelectorAll("[data-r-k-form]")) {
       for (var [key, value] of knowledgeDrafts.get(form.dataset.rKForm) || []) {
         var field=form.elements.namedItem(key);
@@ -428,7 +435,9 @@
       var receipt = state.receipts[kind], pending = state.queue[kind];
       var release = "Pages " + (page ? (kind === "config" ? "v" + page.version : "r" + page.revision) : "未核验") +
         (receipt && page ? (S.equal(receipt.value, page) ? "（内容与回执一致）" : "（内容与回执不同）") : "");
-      return '<p class="r-muted">' + label + ' · ' + esc(release) +
+      var verified = state.bases[kind]?.value;
+      var remoteLabel = verified ? (kind === "config" ? "v" + verified.version : "r" + verified.revision) : "未核验";
+      return '<p class="r-muted">' + label + ' · GitHub ' + esc(remoteLabel) + ' · ' + esc(release) +
         (receipt ? ' · GitHub 已提交 <code>' + esc(receipt.commitSha) + '</code>' : '') +
         (pending ? ' · 待核验回执' + actionButton("receipt", "粘贴 GitHub 回执", ' data-r-kind="' + kind + '"') +
           actionButton("cancel-sync", "取消待提交快照", ' data-r-kind="' + kind + '"') : '') + '</p>';
@@ -603,8 +612,11 @@
     if (state.configDirty || state.queue.config || state.conflicts.config) {
       banner("配置有待同步修改。请在研究兴趣中提交配置并核验 GitHub 回执，再生成推荐指令。"); return;
     }
-    if (!state.bases.config || !githubFresh) {
-      banner("生成推荐前需要成功读取 GitHub 最新配置。请刷新远程数据。"); return;
+    if (state.paperDirty || state.queue.papers || state.conflicts.papers) {
+      banner("公开归档存在待同步修改或冲突。请先同步回收站、候选等本地改动并核验回执，再生成推荐指令。"); return;
+    }
+    if (!state.bases.config || !state.bases.papers || !githubFresh) {
+      banner("生成推荐前需要成功读取 GitHub 最新配置与归档。请刷新远程数据。"); return;
     }
     copy(C.recommendationPrompt(state.config, state.papers, mode, topic, false));
   }
@@ -889,15 +901,53 @@
     if (root && root.contains(event.target) && event.target.closest("[data-r-action]"))
       transaction(() => handleClick(event));
   });
+  // Read only while the visible research view is idle. Poll Pages first so
+  // ordinary idle tabs do not exhaust the anonymous GitHub API rate limit.
+  var pollingReturn = false, lastReturnPoll = 0;
+  function canPollReturn() {
+    if (STORE !== "fg-research-v1" || document.hidden || !mount.classList.contains("show") ||
+        storeUnreadable || !["today","library"].includes(ui.tab) ||
+        state.configDirty || state.paperDirty || state.queue.config || state.queue.papers ||
+        state.conflicts.config || state.conflicts.papers ||
+        document.querySelector("#r-dialog-root dialog[open]")) return false;
+    var active = document.activeElement;
+    if (active && mount.contains(active) && active.matches("input,textarea,select,[contenteditable=true]")) return false;
+    return !Array.from(mount.querySelectorAll("textarea,input,select")).some(function (field) {
+      if (field.id === "r-mode" || field.id === "r-topic") return false;
+      if (field.tagName === "SELECT") {
+        var original = Array.from(field.options).findIndex(option => option.defaultSelected);
+        return field.selectedIndex !== Math.max(0, original);
+      }
+      if (field.type === "checkbox" || field.type === "radio") return field.checked !== field.defaultChecked;
+      return field.value !== field.defaultValue;
+    });
+  }
+  async function pollRecommendationReturn() {
+    if (pollingReturn || Date.now() - lastReturnPoll < 30000 || !canPollReturn()) return;
+    pollingReturn = true; lastReturnPoll = Date.now();
+    try {
+      var response = await fetch("research/data/papers.json?v=" + Date.now(),
+        {cache:"no-store",signal:AbortSignal.timeout(10000)});
+      if (!response.ok) return;
+      var next = validate("papers", await response.json());
+      if (!canPollReturn() || S.equal(next, state.pages?.papers)) return;
+      // Existing validated refresh reads both files pinned to one GitHub main
+      // commit, merges safely and preserves private fields; no browser writes.
+      await fetchRemote();
+    } catch (err) { /* manual refresh remains available; keep last valid data */ }
+    finally { pollingReturn = false; }
+  }
   function remind() { transaction(checkReminder, true); }
   localLoad();
   knowledgeUI = KU.create({state:()=>state,save,render,copy,notify:banner});
   nativeSync = N.create({transact: transaction, state: () => state, save, render, paper: paperById});
   render();
   fetchRemote();
+  lastReturnPoll = Date.now();
+  setInterval(pollRecommendationReturn, 30000);
   setInterval(remind, 60000);
-  window.addEventListener("focus", remind);
-  document.addEventListener("visibilitychange", function () { if (!document.hidden) remind(); });
+  window.addEventListener("focus", function () { remind(); void pollRecommendationReturn(); });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) { remind(); void pollRecommendationReturn(); } });
   remind();
   nativeSync.cycle();
   window.FocusGrowthResearch = { render: render, refresh: fetchRemote, getConfigVersion: function () { return state.config.version; } };
