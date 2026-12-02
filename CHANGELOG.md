@@ -1,3 +1,9 @@
+## 2026-12-02 · Full-text-only research recommendations
+
+- Configuration v2 sets abstract exception limit to zero. Actual full-text review is mandatory for new formal recommendations; inaccessible papers remain candidates. Add lawful RMIT Library access guidance and explicit reviewed evidence requirements to generated instructions.
+- Strict import and archived rule snapshots enforce zero exceptions while retaining all existing historical events and old configuration compatibility. No paper or private record changes.
+- Update schemas and regression fixtures; validate production archive against updated rules. Browser deployment remains a separate check.
+
 ## 2026-12-02 · Recommendation date display
 
 - Show the latest visible recommendation-event date next to the Today heading, with an explicit notice when no recommendation has been added today. On days without new recommendations, display all non-deleted recommendations from the latest recommendation date rather than mixing dates. Empty libraries show no recommendation date.

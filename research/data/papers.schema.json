@@ -70,7 +70,7 @@
           "properties": {
             "weights": {"$ref": "config.schema.json#/$defs/weights"},
             "minOverall": {"$ref": "config.schema.json#/$defs/score"}, "minEvidence": {"$ref": "config.schema.json#/$defs/score"},
-            "minNovelty": {"enum": [4.5, 5]}, "minRelevance": {"enum": [4.5, 5]}
+            "minNovelty": {"enum": [4.5, 5]}, "minRelevance": {"enum": [4.5, 5]}, "perBatch": {"enum": [0, 1]}
           }
         }
       }

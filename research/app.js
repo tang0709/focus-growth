@@ -211,7 +211,7 @@
     selected.sort(function (a, b) { return a.event.track === b.event.track ? 0 : a.event.track === "core" ? -1 : 1; });
     return '<div class="r-intro"><div><h2>今日推荐 <small class="r-caption" style="font-weight:normal;font-size:12px;display:inline-block;margin-left:8px">' + esc(dateLabel) + '</small></h2>' +
       (dateNotice ? '<p class="r-muted">' + esc(dateNotice) + '</p>' : '') +
-      '<p>每日固定顺序：核心研究 → 跨学科探索。AI 推荐仅按需触发；08:00 仅为阅读提醒。</p></div>' +
+      '<p>每日固定顺序：核心研究 → 跨学科探索。' + (state.config.specialAbstract.perBatch === 0 ? "仅推荐已核阅全文的论文。" : "") + ' AI 推荐仅按需触发；08:00 仅为阅读提醒。</p></div>' +
       '<span class="r-caption">配置 v' + esc(state.config.version) + (state.configDirty ? " · 待同步" : "") + '</span></div>' +
       '<div class="r-actions"><select id="r-mode">' +
       '<option value="default">默认：核心研究 + 跨学科</option><option value="more">再推荐两篇</option>' +
@@ -270,7 +270,7 @@
         '<label>最低证据分<input type="number" step="0.5" min="1" max="5" name="' + track +
         '_minEvidence" value="' + data.minEvidence + '"></label></fieldset>';
     }
-    return '<div class="r-intro"><div><h2>研究兴趣与筛选配置</h2><p>配置修改先保存本地。下一次推荐须由 ChatGPT 完成 GitHub 写入核验后再进行。</p></div>' +
+    return '<div class="r-intro"><div><h2>研究兴趣与筛选配置</h2><p>配置修改先保存本地。下一次推荐须由 ChatGPT 完成 GitHub 写入核验后再进行。</p>' + (cfg.specialAbstract.perBatch === 0 ? '<p class="r-muted">全文优先且必需：摘要级推荐上限为0，无法核阅全文仅保留候选。</p>' : '') + '</div>' +
       '<span class="r-caption">当前版本 v' + esc(cfg.version) + '</span></div>' +
       '<div class="r-interests">' + (cfg.interests || []).map(function (it) {
         return '<div class="r-interest"><strong>' + esc(it.label) + '</strong><small>' +

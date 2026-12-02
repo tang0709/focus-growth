@@ -31,7 +31,7 @@
     }
     var a = value.specialAbstract;
     ensure(shape(a, ["minNovelty", "minRelevance", "perBatch"]) && C.validHalf(a.minNovelty) &&
-      C.validHalf(a.minRelevance) && a.minNovelty >= 4.5 && a.minRelevance >= 4.5 && a.perBatch === 1 &&
+      C.validHalf(a.minRelevance) && a.minNovelty >= 4.5 && a.minRelevance >= 4.5 && [0, 1].includes(a.perBatch) &&
       value.journalVerificationMonths === 12 && value.retryDays === 90 && value.dailyTime === "08:00" &&
       integer(value.snoozeMinutes, 10, 1440), "config.rules");
     ensure(list(value.interests, 200, item =>
@@ -89,8 +89,11 @@
 
   function rulesFor(cfg, track) {
     var t = cfg.tracks[track];
-    return {weights: t.weights, minOverall: t.minOverall, minEvidence: t.minEvidence,
+    var rules = {weights: t.weights, minOverall: t.minOverall, minEvidence: t.minEvidence,
       minNovelty: cfg.specialAbstract.minNovelty, minRelevance: cfg.specialAbstract.minRelevance};
+    // Old snapshots implicitly allowed one exception. Record the strict policy explicitly.
+    if (cfg.specialAbstract.perBatch === 0) rules.perBatch = 0;
+    return rules;
   }
 
   function archive(value, today, local) {
@@ -117,23 +120,25 @@
           (!p.doi || new URL(e.quality.source || "https://doi.org/" + p.doi).href !== new URL("https://doi.org/" + C.normalizeDoi(p.doi)).href),
           path + ".events");
         var rules = e.rules;
-        ensure(shape(rules, ["weights", "minOverall", "minEvidence", "minNovelty", "minRelevance"]) &&
+        ensure(shape(rules, ["weights", "minOverall", "minEvidence", "minNovelty", "minRelevance", "perBatch"]) &&
+          (!own(rules,"perBatch") || [0,1].includes(rules.perBatch)) &&
           shape(rules.weights, C.DIMENSIONS) && C.validWeights(rules.weights) && C.validHalf(rules.minOverall) &&
           C.validHalf(rules.minEvidence) && C.validHalf(rules.minNovelty) && C.validHalf(rules.minRelevance) &&
           rules.minNovelty >= 4.5 && rules.minRelevance >= 4.5, path + ".events.rules");
         var historical = C.clone(C.DEFAULT_CONFIG);
         historical.tracks[e.track] = rules;
-        historical.specialAbstract = { minNovelty: rules.minNovelty, minRelevance: rules.minRelevance };
+        historical.specialAbstract = { minNovelty: rules.minNovelty, minRelevance: rules.minRelevance, perBatch: rules.perBatch ?? 1 };
         ensure(C.eligibility({quality: e.quality, evaluations: {[e.track]: e.evaluation}}, e.track, historical, e.date).ok,
           path + ".events.eligibility");
         ensure(!previous || (Date.parse(e.date) - Date.parse(previous)) / 86400000 >= 90, path + ".events.retryDays");
         previous = e.date;
         events.add(e.id);
-        var batch = batches.get(e.batchId) || {date: e.date, version: e.configVersion, slots: new Set(), exceptions: 0};
-        ensure(batch.date === e.date && batch.version === e.configVersion && !batch.slots.has(e.track), path + ".events.batch");
+        var limit = rules.perBatch ?? 1;
+        var batch = batches.get(e.batchId) || {date: e.date, version: e.configVersion, slots: new Set(), exceptions: 0, limit};
+        ensure(batch.date === e.date && batch.version === e.configVersion && batch.limit === limit && !batch.slots.has(e.track), path + ".events.batch");
         batch.slots.add(e.track);
         batch.exceptions += Number(e.evaluation.level === "abstract-exception");
-        ensure(batch.exceptions <= 1, path + ".events.abstractException");
+        ensure(batch.exceptions <= batch.limit, path + ".events.abstractException");
         batches.set(e.batchId, batch);
       }
     }
@@ -175,6 +180,7 @@
           event.configVersion === cfg.version && tracks.includes(event.track) && e &&
           !(previous?.events || []).some(old => old.date >= event.date),
           path + ".events.new");
+        ensure(cfg.specialAbstract.perBatch !== 0 || e.level === "fulltext", path + ".events.fulltextRequired");
         var data = {evaluation: e, quality: p.quality, rules: rulesFor(cfg, event.track)};
         ensure(Object.keys(data).every(key => !own(event, key) || equal(data[key], event[key])), path + ".events.snapshot");
         ensure(nonempty(p.originalAbstract, 30000) && Array.from(p.summaryZh || "").length >= 600 &&

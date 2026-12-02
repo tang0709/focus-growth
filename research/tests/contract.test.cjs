@@ -4,8 +4,8 @@ const assert = require("node:assert/strict");
 const C = require("../core.js");
 const V = require("../contract.js");
 const S = require("../sync.js");
-const config = require("../data/config.json");
-const empty = require("../data/papers.json");
+const config = C.clone(C.DEFAULT_CONFIG);
+const empty = {schemaVersion:1,revision:0,updatedAt:null,papers:[],candidates:[],recommendationEvents:[],journalCache:[]};
 const day = "2026-11-30";
 const sha = character => character.repeat(40);
 const full = { novelty: 4.5, relevance: 4.5, evidence: 4, inspiration: 4.5 };
@@ -140,4 +140,31 @@ test("receipt verifies commit, parent blob, content, fixed path and branch reach
   mocks["/contents/" + path + "?ref=" + sha("c")] = file(sha("b"), operation.value);
   mocks["/compare/" + sha("c") + "...main"].status = "diverged";
   await assert.rejects(S.verify(operation, receipt, fetch), /回读/);
+});
+
+
+test("strict fulltext policy rejects new abstract events and preserves historical snapshots", () => {
+  const strict = {...config, version:2, specialAbstract:{...config.specialAbstract,perBatch:0}};
+  assert.equal(V.config(strict),strict);
+  const historical = paper("10.1234/old-abstract");
+  historical.evaluations.core.level="abstract-exception";
+  historical.evaluations.core.scores.evidence=null;
+  const saved = load([historical]);
+  V.archive(saved,day,true);
+  V.compatible(saved,strict,S.equal);
+  const fresh = paper("10.1234/new-abstract","core","2026-12-02");
+  fresh.events[0].configVersion=2;
+  fresh.evaluations.core.level="abstract-exception";
+  fresh.evaluations.core.scores.evidence=null;
+  assert.throws(()=>load([fresh],saved,strict,"2026-12-02"),/fulltextRequired/);
+  const candidate = {...fresh,events:[]};
+  assert.equal(load([candidate],saved,strict,"2026-12-02").candidates.length,1);
+  fresh.evaluations.core.level="fulltext"; fresh.evaluations.core.scores.evidence=4;
+  const next=load([fresh],saved,strict,"2026-12-02");
+  assert.deepEqual(next.papers[0].events[0],saved.papers[0].events[0]);
+  assert.equal(next.papers[1].events[0].rules.perBatch,0);
+  V.compatible(next,strict,S.equal);
+  next.papers[1].events[0].evaluation.level="abstract-exception";
+  next.papers[1].events[0].evaluation.scores.evidence=null;
+  assert.throws(()=>V.archive(next,"2026-12-02",true),/eligibility/);
 });

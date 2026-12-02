@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "version": 1,
-  "updatedAt": null,
+  "version": 2,
+  "updatedAt": "2026-12-02T07:18:40.505Z",
   "tracks": {
     "core": {
       "label": "核心研究",
@@ -29,7 +29,7 @@
   "specialAbstract": {
     "minNovelty": 4.5,
     "minRelevance": 4.5,
-    "perBatch": 1
+    "perBatch": 0
   },
   "journalVerificationMonths": 12,
   "retryDays": 90,
