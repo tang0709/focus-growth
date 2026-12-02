@@ -168,3 +168,19 @@ test("strict fulltext policy rejects new abstract events and preserves historica
   next.papers[1].events[0].evaluation.scores.evidence=null;
   assert.throws(()=>V.archive(next,"2026-12-02",true),/eligibility/);
 });
+
+
+test("v3 permits qualified abstract exception, requires glossary, retains strict history",()=>{
+ const cfg={...config,version:3,glossaryRequired:true,specialAbstract:{...config.specialAbstract,perBatch:1}};
+ V.config(cfg);
+ const entry=paper("10.1234/glossary","core","2026-12-02");entry.events[0].configVersion=3;
+ entry.evaluations.core.level="abstract-exception";entry.evaluations.core.scores.evidence=null;
+ assert.throws(()=>load([entry],empty,cfg,"2026-12-02"),/glossaryRequired/);
+ entry.glossary=[{term:"应变",english:"Strain",aliases:["strain"],definition:"相对变形程度。"}];
+ const result=load([entry],empty,cfg,"2026-12-02");assert.equal(result.papers[0].glossary.length,1);
+ V.compatible(result,cfg,S.equal);
+ const malformed=C.clone(entry);malformed.glossary[0].sourceUrl="javascript:alert(1)";
+ assert.throws(()=>load([malformed],empty,cfg,"2026-12-02"),/fields/);
+ const duplicated=C.clone(entry);duplicated.glossary.push(duplicated.glossary[0]);
+ assert.throws(()=>load([duplicated],empty,cfg,"2026-12-02"),/fields/);
+});

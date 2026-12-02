@@ -63,3 +63,8 @@ assert.ok(strictPrompt.includes("取消摘要级例外"));
 assert.ok(strictPrompt.includes("RMIT LibrarySearch"));
 assert.ok(strictPrompt.includes("少于两篇或零篇"));
 console.log("Research Phase 1 core tests passed: DOI, URL, scores, threshold, exception, expiry, merge, delete, import, reminder and prompt");
+
+const accessible={...strict,version:3,glossaryRequired:true,specialAbstract:{...strict.specialAbstract,perBatch:1}};
+assert.equal(C.eligibility(article("abstract-exception",abstract),"core",accessible,"2026-11-30").ok,true);
+assert.ok(C.recommendationPrompt(accessible,[],"default","",false).includes("每篇新增正式推荐必须提供 glossary"));
+assert.ok(C.recommendationPrompt(accessible,[],"default","",false).includes("允许摘要级例外"));

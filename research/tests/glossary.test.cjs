@@ -1,0 +1,18 @@
+"use strict";
+const assert=require("node:assert/strict"),G=require("../glossary.js");
+const index=G.build([{glossary:[{term:"新术语",english:"Special concept",aliases:["SC"],definition:"通俗解释。"}]},{glossary:[{term:"新术语",english:"Special concept",aliases:["SC2"],definition:"另一解释。"}]},{deletedAt:"2026-12-02",glossary:[{term:"已删除词",english:"Deleted term",aliases:[],definition:"不显示"}]}]);
+assert.equal(G.search(index,"FDM")[0].term,"熔融沉积成型");
+assert.equal(G.search(index,"SC2")[0].term,"新术语");
+assert.equal(G.search(index,"已删除词").length,0);
+assert.equal(index.entries.filter(g=>g.term==="新术语").length,1);
+const text="自由应变与应变场、FDM打印、SC、SC2、FDMX <img src=x>";
+const parts=G.segments(text,index);
+assert.equal(parts.map(x=>x.text).join(""),text);
+assert.equal(parts.find(x=>x.text==="自由应变").term,"自由应变");
+assert.equal(parts.find(x=>x.text==="应变场").term,"应变场");
+assert.equal(parts.filter(x=>x.term==="熔融沉积成型").length,1);
+assert.equal(parts.filter(x=>x.term==="新术语").length,2);
+assert.equal(G.segments("FDMX",index).some(x=>x.term),false);
+const punctuation=G.build([{glossary:[{term:"C++",english:"C++",aliases:["a.b"],definition:"test"}]}]);
+assert.equal(G.segments("C++ a.b axb",punctuation).filter(x=>x.term==="C++").length,2);
+console.log("Glossary tests passed");

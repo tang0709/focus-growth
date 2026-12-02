@@ -94,3 +94,11 @@
 #research .r-k-bar i{height:100%;display:block;background:var(--accent)}
 #research .r-k-bar b{text-align:right}
 @media(max-width:700px){#research .r-k-row{flex-direction:column}#research .r-k-form{grid-template-columns:1fr}}
+
+/* Research glossary: inline, accessible terms and shared searchable dictionary. */
+#research button.r-term{display:inline;background:none;border:0;border-radius:0;padding:0;margin:0;color:#0067a8;font:inherit;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px;cursor:pointer;vertical-align:baseline;white-space:normal;box-shadow:none;min-width:0;min-height:0}
+#research button.r-term:hover,#research button.r-term:focus-visible{background:#e6f2ff;outline:1px solid #0067a8;color:#00497b}
+#research .r-glossary-row{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:13px 4px;border-bottom:1px solid var(--line)}
+#research .r-glossary-row>div{min-width:0;flex:1}#research .r-glossary-row small{display:block;color:var(--muted);margin:4px 0}#research .r-glossary-row p{margin:6px 0;overflow-wrap:anywhere}
+#research .r-question-text{margin-bottom:5px}#research .r-question-form li>textarea{width:100%;resize:vertical}
+#r-dialog-root .r-term-dialog p{white-space:pre-wrap;line-height:1.65;overflow-wrap:anywhere}

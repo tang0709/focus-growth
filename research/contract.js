@@ -20,7 +20,8 @@
 
   function config(value) {
     ensure(shape(value, ["schemaVersion", "version", "updatedAt", "tracks", "specialAbstract",
-      "journalVerificationMonths", "retryDays", "dailyTime", "snoozeMinutes", "interests"]) &&
+      "journalVerificationMonths", "retryDays", "dailyTime", "snoozeMinutes", "interests", "glossaryRequired"]) &&
+      (!own(value,"glossaryRequired") || typeof value.glossaryRequired === "boolean") &&
       value.schemaVersion === 1 && version(value.version) && stamp(value.updatedAt) &&
       shape(value.tracks, tracks), "config");
     for (var track of tracks) {
@@ -66,7 +67,13 @@
   var userFields = ["status", "feedback", "deletedAt", "notes", "thoroughlyReadAt", "answers"];
   var textFields = ["storyTitle", "venue", "summaryZh", "originalAbstract", "hook", "innovation", "limitations"];
   var paperFields = ["id", "doi", "sourceUrl", "title", "firstOnlineDate", "authors", "keywords",
-    "quality", "evaluations", "readingQuestions", "events"].concat(textFields, userFields);
+    "quality", "evaluations", "readingQuestions", "events", "glossary"].concat(textFields, userFields);
+  function glossaryEntry(g) {
+    return shape(g,["term","english","aliases","definition","example","sourceUrl"]) &&
+      nonempty(g.term,120) && nonempty(g.english,200) && nonempty(g.definition,1500) &&
+      list(g.aliases,20,a=>nonempty(a,120)) && (!own(g,"example") || str(g.example,1000)) &&
+      (!own(g,"sourceUrl") || url(g.sourceUrl));
+  }
   function paper(p, path, local) {
     ensure(shape(p, paperFields) && !!C.keyOf(p) &&
       (p.id === undefined || p.id === C.keyOf(p)) && (p.doi === undefined || p.doi === "" || !!C.normalizeDoi(p.doi)) &&
@@ -75,6 +82,8 @@
       Object.keys(p.evaluations).length && Object.values(p.evaluations).every(evaluation), path);
     ensure(textFields.every(key => !own(p, key) || str(p[key], 30000)) &&
       ["authors", "keywords"].every(key => !own(p, key) || list(p[key], 200, item => nonempty(item, 300))) &&
+      (!own(p,"glossary") || (list(p.glossary,150,glossaryEntry) &&
+        new Set(p.glossary.map(g=>g.term.trim().toLowerCase())).size===p.glossary.length)) &&
       (!own(p, "readingQuestions") || (shape(p.readingQuestions, ["before", "after"]) &&
         Object.values(p.readingQuestions).every(items => list(items, 3, item => nonempty(item, 1000))))) &&
       (!own(p, "status") || C.PAPER_STATUSES.includes(p.status)) &&
@@ -181,6 +190,7 @@
           !(previous?.events || []).some(old => old.date >= event.date),
           path + ".events.new");
         ensure(cfg.specialAbstract.perBatch !== 0 || e.level === "fulltext", path + ".events.fulltextRequired");
+        ensure(!cfg.glossaryRequired || (Array.isArray(p.glossary) && p.glossary.length>0), path + ".events.glossaryRequired");
         var data = {evaluation: e, quality: p.quality, rules: rulesFor(cfg, event.track)};
         ensure(Object.keys(data).every(key => !own(event, key) || equal(data[key], event[key])), path + ".events.snapshot");
         ensure(nonempty(p.originalAbstract, 30000) && Array.from(p.summaryZh || "").length >= 600 &&

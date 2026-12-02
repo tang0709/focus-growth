@@ -1,3 +1,9 @@
+## 2026-12-02 · Plain-language recommendations and shared research glossary
+
+- Configuration v3 restores one qualified abstract exception per batch while keeping lawful full-text access and RMIT subscription access preferred. Require accessible plain-language analysis and a structured per-paper glossary for new recommendation events.
+- Add searchable shared glossary, 77 built-in terms covering existing research topics, automatic inline links and explanation dialogs. Existing archive and historical snapshots remain unchanged; new terms arrive in the existing public paper archive workflow.
+- Validate schema compatibility, exception policy, glossary format, deduplication, literal matching and syntax. Actual RMIT login and production browser interactions remain unverified.
+
 ## 2026-12-02 · Full-text-only research recommendations
 
 - Configuration v2 sets abstract exception limit to zero. Actual full-text review is mandatory for new formal recommendations; inaccessible papers remain candidates. Add lawful RMIT Library access guidance and explicit reviewed evidence requirements to generated instructions.

@@ -3,52 +3,218 @@
   "title": "Focus & Growth research configuration v1",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schemaVersion", "version", "updatedAt", "tracks", "specialAbstract", "journalVerificationMonths", "retryDays", "dailyTime", "snoozeMinutes", "interests"],
+  "required": [
+    "schemaVersion",
+    "version",
+    "updatedAt",
+    "tracks",
+    "specialAbstract",
+    "journalVerificationMonths",
+    "retryDays",
+    "dailyTime",
+    "snoozeMinutes",
+    "interests"
+  ],
   "properties": {
-    "schemaVersion": {"const": 1},
-    "version": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
-    "updatedAt": {"type": ["string", "null"], "format": "date-time"},
+    "schemaVersion": {
+      "const": 1
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "updatedAt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
     "tracks": {
-      "type": "object", "additionalProperties": false, "required": ["core", "explore"],
-      "properties": {"core": {"$ref": "#/$defs/track"}, "explore": {"$ref": "#/$defs/track"}}
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "core",
+        "explore"
+      ],
+      "properties": {
+        "core": {
+          "$ref": "#/$defs/track"
+        },
+        "explore": {
+          "$ref": "#/$defs/track"
+        }
+      }
     },
     "specialAbstract": {
-      "type": "object", "additionalProperties": false, "required": ["minNovelty", "minRelevance", "perBatch"],
-      "properties": {"minNovelty": {"enum": [4.5, 5]}, "minRelevance": {"enum": [4.5, 5]}, "perBatch": {"enum": [0, 1]}}
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "minNovelty",
+        "minRelevance",
+        "perBatch"
+      ],
+      "properties": {
+        "minNovelty": {
+          "enum": [
+            4.5,
+            5
+          ]
+        },
+        "minRelevance": {
+          "enum": [
+            4.5,
+            5
+          ]
+        },
+        "perBatch": {
+          "enum": [
+            0,
+            1
+          ]
+        }
+      }
     },
-    "journalVerificationMonths": {"const": 12},
-    "retryDays": {"const": 90},
-    "dailyTime": {"const": "08:00"},
-    "snoozeMinutes": {"type": "integer", "minimum": 10, "maximum": 1440},
-    "interests": {"type": "array", "maxItems": 200, "items": {"$ref": "#/$defs/interest"}}
+    "journalVerificationMonths": {
+      "const": 12
+    },
+    "retryDays": {
+      "const": 90
+    },
+    "dailyTime": {
+      "const": "08:00"
+    },
+    "snoozeMinutes": {
+      "type": "integer",
+      "minimum": 10,
+      "maximum": 1440
+    },
+    "interests": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "$ref": "#/$defs/interest"
+      }
+    },
+    "glossaryRequired": {
+      "type": "boolean"
+    }
   },
   "$defs": {
-    "score": {"type": "number", "minimum": 1, "maximum": 5, "multipleOf": 0.5},
-    "weight": {"type": "number", "minimum": 0, "maximum": 1},
+    "score": {
+      "type": "number",
+      "minimum": 1,
+      "maximum": 5,
+      "multipleOf": 0.5
+    },
+    "weight": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
     "weights": {
-      "type": "object", "additionalProperties": false, "required": ["novelty", "relevance", "evidence", "inspiration"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "novelty",
+        "relevance",
+        "evidence",
+        "inspiration"
+      ],
       "properties": {
-        "novelty": {"$ref": "#/$defs/weight"}, "relevance": {"$ref": "#/$defs/weight"},
-        "evidence": {"$ref": "#/$defs/weight"}, "inspiration": {"$ref": "#/$defs/weight"}
+        "novelty": {
+          "$ref": "#/$defs/weight"
+        },
+        "relevance": {
+          "$ref": "#/$defs/weight"
+        },
+        "evidence": {
+          "$ref": "#/$defs/weight"
+        },
+        "inspiration": {
+          "$ref": "#/$defs/weight"
+        }
       }
     },
     "track": {
-      "type": "object", "additionalProperties": false, "required": ["label", "weights", "minOverall", "minEvidence"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "label",
+        "weights",
+        "minOverall",
+        "minEvidence"
+      ],
       "properties": {
-        "label": {"type": "string", "minLength": 1, "maxLength": 100},
-        "weights": {"$ref": "#/$defs/weights"},
-        "minOverall": {"$ref": "#/$defs/score"}, "minEvidence": {"$ref": "#/$defs/score"}
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "weights": {
+          "$ref": "#/$defs/weights"
+        },
+        "minOverall": {
+          "$ref": "#/$defs/score"
+        },
+        "minEvidence": {
+          "$ref": "#/$defs/score"
+        }
       }
     },
     "interest": {
-      "type": "object", "additionalProperties": false, "required": ["id", "label", "keywords", "track", "enabled", "priority", "source"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "label",
+        "keywords",
+        "track",
+        "enabled",
+        "priority",
+        "source"
+      ],
       "properties": {
-        "id": {"type": "string", "minLength": 1, "maxLength": 200},
-        "label": {"type": "string", "minLength": 1, "maxLength": 100},
-        "keywords": {"type": "array", "maxItems": 20, "items": {"type": "string", "minLength": 1, "maxLength": 200}},
-        "track": {"enum": ["core", "explore"]}, "enabled": {"type": "boolean"},
-        "priority": {"type": "integer", "minimum": 1, "maximum": 5},
-        "source": {"enum": ["user", "user-confirmed-web"]}
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "keywords": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "track": {
+          "enum": [
+            "core",
+            "explore"
+          ]
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "source": {
+          "enum": [
+            "user",
+            "user-confirmed-web"
+          ]
+        }
       }
     }
   }

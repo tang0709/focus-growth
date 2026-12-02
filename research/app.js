@@ -1,11 +1,12 @@
 (function () {
   "use strict";
-  var C = window.FGResearchCore;
+  var C = window.FGResearchCore, G = window.FGResearchGlossary;
+  var glossaryIndex, glossaryQuery = "";
   var V = window.FGResearchContract, S = window.FGResearchSync;
   var N = window.FGResearchNative;
   var K = window.FGResearchKnowledge, KU = window.FGResearchKnowledgeUI, knowledgeUI;
   var mount = document.getElementById("research");
-  if (!C || !V || !S || !N || !K || !KU || !mount) return;
+  if (!C || !V || !S || !N || !K || !KU || !G || !mount) return;
   document.querySelector('[data-page="research"]').hidden = false;
   var STORE = new URLSearchParams(location.search).get("syncTest") === "1" ? "fg-research-v1-test" : "fg-research-v1";
   function emptyState() {
@@ -98,16 +99,41 @@
   }
   function activeTab() {
     return '<div class="r-tabs">' + [
-      ["today", "今日推荐"], ["library", "文献库"], ["candidates", "待核实与候选"], ["interests", "研究兴趣"], ["questions", "科研问题"], ["relations", "论文关联"], ["reports", "精读报告"], ["research-stats", "科研统计"], ["recycle", "回收站"]
+      ["today", "今日推荐"], ["library", "文献库"], ["candidates", "待核实与候选"], ["interests", "研究兴趣"], ["glossary", "科研词库"], ["questions", "科研问题"], ["relations", "论文关联"], ["reports", "精读报告"], ["research-stats", "科研统计"], ["recycle", "回收站"]
     ].map(function (x) {
       return '<button type="button" data-r-tab="' + x[0] + '" class="' + (ui.tab === x[0] ? "r-active" : "") + '">' + x[1] + '</button>';
     }).join("") + '</div>';
+  }
+  function termText(value) {
+    return G.segments(value,glossaryIndex).map(part=>part.term ?
+      '<button type="button" class="r-term" data-r-action="glossary-term" data-r-term="'+attr(part.term)+'" aria-label="'+attr(part.text+'：查看术语解释')+'">'+esc(part.text)+'</button>' : esc(part.text)).join("");
+  }
+  function glossaryPanel() {
+    var entries=G.search(glossaryIndex,glossaryQuery);
+    return '<div class="r-intro"><div><h2>科研词库</h2><p>中文、英文及缩写统一检索。阅读论文时点击带虚线下划线的术语即可查看含义。新论文附带词条后自动加入词库。</p></div><b>'+esc(glossaryIndex.entries.length)+' 个词条</b></div>'+
+      '<form id="r-glossary-filter" class="r-filter"><input name="q" aria-label="搜索科研词库" placeholder="搜索中文、英文、缩写或含义" value="'+attr(glossaryQuery)+'"><button type="submit">搜索</button></form>'+
+      '<p class="r-muted">匹配 '+esc(entries.length)+' 项。基础词条为通俗概念解释，具体实验定义以原文为准。</p>'+
+      (entries.length?entries.map(g=>'<div class="r-glossary-row"><div><strong>'+esc(g.term)+'</strong><small>'+esc(g.english)+'</small><p>'+esc(g.definition)+'</p></div>'+actionButton("glossary-term","查看详情",' data-r-term="'+attr(g.term)+'"')+'</div>').join(""):'<div class="r-empty">尚未收录该术语。下一次论文推荐时可补充。</div>');
+  }
+  function showTerm(term) {
+    var g=glossaryIndex.records.get(G.key(term));if(!g)return;
+    var root=document.getElementById("r-dialog-root");
+    if(!root){root=document.createElement("div");root.id="r-dialog-root";document.body.appendChild(root);}
+    var source=C.safeUrl(g.sourceUrl||"");
+    root.innerHTML='<dialog class="r-dialog r-term-dialog" aria-labelledby="r-dialog-title"><h3 id="r-dialog-title">'+esc(g.term)+'</h3><p class="r-muted">'+esc(g.english)+'</p><p>'+esc(g.definition)+'</p>'+
+      (g.example?'<p><b>例子：</b>'+esc(g.example)+'</p>':'')+
+      (g.aliases?.length?'<p class="r-muted">其他写法：'+esc(g.aliases.join(" · "))+'</p>':'')+
+      (source?'<p><a href="'+attr(source)+'" target="_blank" rel="noopener noreferrer">参考来源</a></p>':'<p class="r-muted">概念解释；具体定义与适用范围以论文原文为准。</p>')+
+      '<div class="r-actions">'+actionButton("close-dialog","关闭")+'</div></dialog>';
+    var dialog=root.querySelector("dialog");
+    dialog.addEventListener("close",function(){if(dialog.isConnected)root.replaceChildren();});
+    dialog.showModal();
   }
   function qualityText(q) {
     if (!q || !q.verified) return "期刊质量未核实";
     var part = q.type === "conference" ? ("会议 " + (q.tier || "顶级会议")) :
       ["期刊", q.casZone ? "中科院" + q.casZone + "区" : "", typeof q.jif === "number" ? "JIF " + q.jif : ""].filter(Boolean).join(" · ");
-    return esc(part) + "（" + esc(q.dataYear || "?") + "，核验 " + esc(q.verifiedAt || "?") + "）";
+    return termText(part) + "（" + esc(q.dataYear || "?") + "，核验 " + esc(q.verifiedAt || "?") + "）";
   }
   function scoreText(p, track) {
     var entry = p.evaluations && p.evaluations[track];
@@ -131,14 +157,14 @@
       return Array.isArray(items) && items.length ? '<form class="r-question-form" data-r-answers="' + phase +
         '" data-r-id="' + attr(p.id) + '"><p class="r-minor">' + heading + '</p><ol>' +
         items.slice(0, 3).map(function (x, index) {
-          return '<li><label>' + esc(x) + '<textarea rows="2" maxlength="10000" name="' + index + '">' +
-            esc(p.answers?.[phase]?.[index] || "") + '</textarea></label></li>';
+          return '<li><div class="r-question-text">' + termText(x) + '</div><textarea aria-label="' + attr(x) + '" rows="2" maxlength="10000" name="' + index + '">' +
+            esc(p.answers?.[phase]?.[index] || "") + '</textarea></li>';
         }).join("") + '</ol><button type="submit">保存' + (phase === "before" ? "阅读前" : "阅读后") + '回答</button></form>' : "";
     }
     return '<article class="r-paper" data-r-paper="' + attr(p.id || C.keyOf(p)) + '">' +
       '<div class="r-paper-header"><div><small>' + (track === "core" ? "核心研究" : "跨学科探索") +
-      ' · ' + esc(shortDate(p.firstOnlineDate)) + '</small><h3>' + esc(p.storyTitle || p.title) + '</h3>' +
-      '<p class="r-muted">' + esc(p.title) + '</p></div><span class="r-kind">' +
+      ' · ' + esc(shortDate(p.firstOnlineDate)) + '</small><h3>' + termText(p.storyTitle || p.title) + '</h3>' +
+      '<p class="r-muted">' + termText(p.title) + '</p></div><span class="r-kind">' +
       (!C.qualityValid(p.quality, state.config) ? "待核实" : evidence === "abstract-exception" ? "摘要级例外" : "全文评估") + '</span></div>' +
       '<p class="r-meta">' + esc(Array.isArray(p.authors) ? p.authors.join(", ") : p.authors || "作者待核实") +
       ' · ' + esc(p.venue || "刊物待核实") + ' · ' + qualityText(p.quality) +
@@ -146,7 +172,7 @@
         '" target="_blank" rel="noopener noreferrer">质量核验来源</a>' : "") + '</p>' +
       scoreText(p, track) +
       (evidence === "abstract-exception" ? '<p class="r-warning">仅根据摘要等公开信息评价。证据质量与综合评分无法充分评估。</p>' : "") +
-      '<p class="r-reason">' + esc(p.hook || p.innovation || p.summaryZh && p.summaryZh.slice(0, 170) || "尚无摘要") + '</p>' +
+      '<p class="r-reason">' + termText(p.hook || p.innovation || p.summaryZh && p.summaryZh.slice(0, 170) || "尚无摘要") + '</p>' +
       '<div class="r-actions"><label>阅读状态 <select data-r-status="' + attr(p.id || C.keyOf(p)) + '">' +
       C.PAPER_STATUSES.map(function (v) { return '<option' + (v === (p.status || C.PAPER_STATUSES[0]) ? " selected" : "") +
         ' value="' + v + '">' + v + '</option>'; }).join("") + '</select></label>' +
@@ -158,10 +184,10 @@
       '<details class="r-details"><summary>阅读前先思考 · 展开研究分析与笔记</summary>' +
       questions(exp.before, "阅读前思考", "before") +
       (p.originalAbstract ? '<details data-r-abstract="' + attr(p.id) + '"><summary>展开英文原始摘要</summary><div class="r-analysis">' +
-        esc(p.originalAbstract) + '</div></details>' : "") +
+        termText(p.originalAbstract) + '</div></details>' : "") +
       '<details><summary>展开 AI 研究分析</summary><div class="r-analysis">' +
-      esc(p.summaryZh || "暂无完整分析。") + '</div>' +
-      (p.limitations ? '<p class="r-warning">证据限制：' + esc(p.limitations) + '</p>' : "") + '</details>' +
+      termText(p.summaryZh || "暂无完整分析。") + '</div>' +
+      (p.limitations ? '<p class="r-warning">证据限制：' + termText(p.limitations) + '</p>' : "") + '</details>' +
       questions(exp.after, "阅读后的反思问题", "after") +
       '<label class="r-block">个人笔记（独立私有同步）' +
       '<textarea rows="4" maxlength="20000" data-r-note="' + attr(p.id || C.keyOf(p)) + '">' +
@@ -211,7 +237,7 @@
     selected.sort(function (a, b) { return a.event.track === b.event.track ? 0 : a.event.track === "core" ? -1 : 1; });
     return '<div class="r-intro"><div><h2>今日推荐 <small class="r-caption" style="font-weight:normal;font-size:12px;display:inline-block;margin-left:8px">' + esc(dateLabel) + '</small></h2>' +
       (dateNotice ? '<p class="r-muted">' + esc(dateNotice) + '</p>' : '') +
-      '<p>每日固定顺序：核心研究 → 跨学科探索。' + (state.config.specialAbstract.perBatch === 0 ? "仅推荐已核阅全文的论文。" : "") + ' AI 推荐仅按需触发；08:00 仅为阅读提醒。</p></div>' +
+      '<p>每日固定顺序：核心研究 → 跨学科探索。' + (state.config.specialAbstract.perBatch === 0 ? "仅推荐已核阅全文的论文。" : "全文优先；每批最多一篇摘要级例外。") + ' AI 推荐仅按需触发；08:00 仅为阅读提醒。</p></div>' +
       '<span class="r-caption">配置 v' + esc(state.config.version) + (state.configDirty ? " · 待同步" : "") + '</span></div>' +
       '<div class="r-actions"><select id="r-mode">' +
       '<option value="default">默认：核心研究 + 跨学科</option><option value="more">再推荐两篇</option>' +
@@ -270,7 +296,7 @@
         '<label>最低证据分<input type="number" step="0.5" min="1" max="5" name="' + track +
         '_minEvidence" value="' + data.minEvidence + '"></label></fieldset>';
     }
-    return '<div class="r-intro"><div><h2>研究兴趣与筛选配置</h2><p>配置修改先保存本地。下一次推荐须由 ChatGPT 完成 GitHub 写入核验后再进行。</p>' + (cfg.specialAbstract.perBatch === 0 ? '<p class="r-muted">全文优先且必需：摘要级推荐上限为0，无法核阅全文仅保留候选。</p>' : '') + '</div>' +
+    return '<div class="r-intro"><div><h2>研究兴趣与筛选配置</h2><p>配置修改先保存本地。下一次推荐须由 ChatGPT 完成 GitHub 写入核验后再进行。</p>' + (cfg.specialAbstract.perBatch === 0 ? '<p class="r-muted">仅推荐已核阅全文的论文。</p>' : '<p class="r-muted">优先全文（含 RMIT 合法订阅访问），每批最多1篇摘要级例外。通俗解读与科研词库随推荐更新。</p>') + '</div>' +
       '<span class="r-caption">当前版本 v' + esc(cfg.version) + '</span></div>' +
       '<div class="r-interests">' + (cfg.interests || []).map(function (it) {
         return '<div class="r-interest"><strong>' + esc(it.label) + '</strong><small>' +
@@ -308,6 +334,9 @@
   }
   function render() {
     if (!mount) return;
+    glossaryIndex=G.build(state.papers);
+    var oldGlossaryInput=mount.querySelector("#r-glossary-filter input");
+    if(oldGlossaryInput)glossaryQuery=oldGlossaryInput.value;
     var previousMode = mount.querySelector("#r-mode");
     var previousTopic = mount.querySelector("#r-topic");
     if (previousMode) ui.mode = previousMode.value;
@@ -328,7 +357,7 @@
       return [card.dataset.rPaper, Array.from(card.querySelectorAll("details")).indexOf(element)];
     });
     var body = ui.tab === "today" ? today() : ui.tab === "library" ? library() :
-      ui.tab === "candidates" ? candidates() : ui.tab === "interests" ? interests() : ui.tab === "recycle" ? recycle() : knowledgeUI.panel(ui.tab);
+      ui.tab === "candidates" ? candidates() : ui.tab === "glossary" ? glossaryPanel() : ui.tab === "interests" ? interests() : ui.tab === "recycle" ? recycle() : knowledgeUI.panel(ui.tab);
     mount.innerHTML = '<div class="r-head"><div><h2>科研文献</h2><small>发现 · 验证 · 阅读 · 归档 · 关联研究</small></div>' +
       '<div class="r-right"><span class="r-caption">' +
       (state.configDirty || state.paperDirty ? "存在未同步的本地科研修改" : "本地无待提交更改") + '</span>' +
@@ -650,7 +679,8 @@
     if (!button) return;
     var act = button.getAttribute("data-r-action"), id = button.getAttribute("data-r-id"), p = paperById(id);
     var kind = button.getAttribute("data-r-kind");
-    if (act === "recommend") runRecommend();
+    if (act === "glossary-term") showTerm(button.dataset.rTerm);
+    else if (act === "recommend") runRecommend();
     else if (act === "open-chat") openChat();
     else if (act === "refresh") fetchRemote();
     else if (act === "sync-config") prepareSync("config");
@@ -753,6 +783,8 @@
       p.answers = Object.assign({}, p.answers, { [phase]: (p.readingQuestions?.[phase] || []).map((_, i) =>
         String(answers.get(String(i)) || "").slice(0, 10000)) });
       if (save()) { ui.notice = "阅读回答已保存在本机。"; render(); }
+    } else if (event.target.id === "r-glossary-filter") {
+      glossaryQuery=String(new FormData(event.target).get("q")||"").trim();render();
     } else if (event.target.id === "r-filter") {
       event.preventDefault(); var fields = new FormData(event.target);
       ui.query = String(fields.get("q") || "").trim();
