@@ -1,3 +1,8 @@
+## 2026-12-02 · Recommendation date display
+
+- Show the latest visible recommendation-event date next to the Today heading, with an explicit notice when no recommendation has been added today. On days without new recommendations, display all non-deleted recommendations from the latest recommendation date rather than mixing dates. Empty libraries show no recommendation date.
+- Verify date selection and empty/deleted cases with synthetic rendering tests; no archive or private data changes.
+
 ## 2026-12-01 · Direct research recommendation return
 
 - Recommendation prompts authorize the connected ChatGPT to validate and conditionally append the public archive, then verify the actual commit. Manual JSON import remains a fallback; configuration/archival conflicts block recommendation.

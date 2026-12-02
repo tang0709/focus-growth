@@ -201,12 +201,17 @@
       });
     });
     events.sort(function (a, b) { return String(b.event.date).localeCompare(String(a.event.date)); });
-    var day = C.localDate(), todayEvents = events.filter(function (x) { return shortDate(x.event.date) === day; });
-    var selected = todayEvents.length ? todayEvents : events.slice(0, 2);
+    var day = C.localDate(), lastDate = events.length ? shortDate(events[0].event.date) : "";
+    var selected = events.filter(function (x) { return shortDate(x.event.date) === lastDate; });
+    var dateLabel = lastDate ? "最后更新日期：" + lastDate : "最后更新日期：尚未推荐";
+    var dateNotice = !lastDate ? "" : lastDate === day ? "今日推荐已更新。" :
+      "今日尚未更新，以下显示 " + lastDate + " 的推荐。";
     var seen = new Set();
     selected = selected.filter(function (x) { if (seen.has(x.paper.id)) return false; seen.add(x.paper.id); return true; });
     selected.sort(function (a, b) { return a.event.track === b.event.track ? 0 : a.event.track === "core" ? -1 : 1; });
-    return '<div class="r-intro"><div><h2>今日推荐</h2><p>每日固定顺序：核心研究 → 跨学科探索。AI 推荐仅按需触发；08:00 仅为阅读提醒。</p></div>' +
+    return '<div class="r-intro"><div><h2>今日推荐 <small class="r-caption" style="font-weight:normal;font-size:12px;display:inline-block;margin-left:8px">' + esc(dateLabel) + '</small></h2>' +
+      (dateNotice ? '<p class="r-muted">' + esc(dateNotice) + '</p>' : '') +
+      '<p>每日固定顺序：核心研究 → 跨学科探索。AI 推荐仅按需触发；08:00 仅为阅读提醒。</p></div>' +
       '<span class="r-caption">配置 v' + esc(state.config.version) + (state.configDirty ? " · 待同步" : "") + '</span></div>' +
       '<div class="r-actions"><select id="r-mode">' +
       '<option value="default">默认：核心研究 + 跨学科</option><option value="more">再推荐两篇</option>' +
