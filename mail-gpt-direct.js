@@ -321,6 +321,7 @@
      let capability=false;
      try{const c=await w.fgMailRequest?.('directCapability');capability=c?.available===true&&c.version===1;}catch{}
      const next=request(db,get(),now(),localZone,crypto.randomUUID());
+      next.routineDate=w.FocusGrowthRoutineResult?.date();
      if(capability){next.directReturn=true;localStorage.setItem(requestKey,JSON.stringify(next));}
      req=next;resultText='';preview=null;directBlocked=false;
      notice=capability?'自动回传已启用。复制并发送 Prompt 后，工作台会自动接收结果。':'请求已准备。自动回传尚未授权或本机版本不支持；本次可使用手动导入。';
@@ -341,7 +342,7 @@
      need(!w.FocusGrowthTimelineGesture?.isActive?.(),'时间轴拖动中，请稍后重新检查');
      const fresh=directStage(db,get(),original,remote,now());
      const summary='已自动导入 '+fresh.reviewed+' 封邮件、新增 '+fresh.addedTasks.length+' 个任务、'+fresh.addedPlans.length+' 个排程。'+(fresh.coverage.complete?'本轮审核完成。':'本轮未完成，下次继续。');
-     persist(fresh.workspace,fresh.state);clearRequest();notice=summary;draw();
+     persist(fresh.workspace,fresh.state);if(fresh.coverage.complete&&req?.routineDate)w.FocusGrowthRoutineResult?.complete('mail',req.routineDate);clearRequest();notice=summary;draw();
      if(typeof page!=='undefined'&&page==='stats')renderStats();
     }catch(e){directBlocked=true;notice='已收到结果，但安全校验未通过，原数据保留：'+e.message;draw();}
    }catch(e){if(req===original&&notice!=='自动回传暂未连接：'+e.message){notice='自动回传暂未连接：'+e.message;draw();}}finally{directBusy=false;}
@@ -352,7 +353,7 @@
    try{const fresh=stage(db,get(),req,resultText,now());const signature=x=>JSON.stringify([x.addedTasks,x.addedPlans,x.warnings,x.state.records]);need(preview&&signature(fresh)===signature(preview),'工作台已变化，请重新预览');
     if(!w.confirm('确认导入 '+fresh.reviewed+' 封邮件的摘要、新增 '+fresh.addedTasks.length+' 个任务、'+fresh.addedPlans.length+' 个排程？原有任务与实际工时不会被覆盖。'))return;
     notice='已保存本地审核结果；新增任务和排程通过原有同步机制提交。'+(fresh.coverage.complete?' 本轮审核时间已更新。':' 本轮未审核完毕，下次继续，不推进审核时间。');
-    persist(fresh.workspace,fresh.state);clearRequest();
+    persist(fresh.workspace,fresh.state);if(fresh.coverage.complete&&req?.routineDate)w.FocusGrowthRoutineResult?.complete('mail',req.routineDate);clearRequest();
    }catch(e){notice='未确认导入：'+e.message;}draw();
   }
   const names={pending:'待处理',processing:'处理中',waiting:'等待回复',done:'已处理',ignored:'已忽略'};
