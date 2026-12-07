@@ -526,7 +526,19 @@
           if (!fallback.conflicts.length) applyProjection("papers", fallback.value);
         }
       }
-      save(); render();
+      if (save() && githubFresh && !state.conflicts.papers && !state.conflicts.config) {
+        var pending = state.reminder.pendingRoutine;
+        var remoteArchive = state.bases.papers?.value;
+        if (pending && remoteArchive && Array.isArray(pending.baseline)) {
+          var oldIds = new Set(pending.baseline);
+          var matched = remoteArchive.papers.some(p=>(p.events||[]).some(e=>e.date===pending.date && e.configVersion===pending.configVersion && !oldIds.has(e.id)));
+          if (matched && window.FocusGrowthRoutineResult?.complete("research",pending.date)) {
+            delete state.reminder.pendingRoutine;
+            save();
+          }
+        }
+      }
+      render();
     }, true);
   }
 
@@ -651,6 +663,12 @@
     }
     if (!state.bases.config || !state.bases.papers || !githubFresh) {
       banner("生成推荐前需要成功读取 GitHub 最新配置与归档。请刷新远程数据。"); return;
+    }
+    var routineDate = window.FocusGrowthRoutineResult?.date();
+    if (routineDate) {
+      state.reminder.pendingRoutine = {date:routineDate, configVersion:state.config.version,
+        baseline:state.bases.papers.value.papers.flatMap(p=>(p.events||[]).map(e=>e.id))};
+      if (!save()) { banner("无法保存本次推荐追踪，请检查本地存储。"); return; }
     }
     copy(C.recommendationPrompt(state.config, state.papers, mode, topic, false));
   }
