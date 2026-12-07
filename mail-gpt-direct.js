@@ -286,11 +286,11 @@
   const now=()=>new Date().toISOString();
   const get=()=>state(db.mailGptDirect,now());
   const requestKey=STORE+'-mail-direct-request-v1';
-  let directBusy=false,directBlocked=false,preparing=false;
+  let directBusy=false,directBlocked=false,preparing=false,manualOpen=false,clipboardFallback=false;
   try{const saved=JSON.parse(localStorage.getItem(requestKey)||'null');if(validDirectRequest(saved)){req=saved;notice='已恢复待回传请求。';}}catch{}
   function clearRequest(){
    if(req?.directReturn){try{localStorage.removeItem(requestKey);}catch{}}
-   req=null;resultText='';preview=null;directBlocked=false;
+   req=null;resultText='';preview=null;directBlocked=false;manualOpen=false;clipboardFallback=false;
   }
   function invalidateRequest(){
    preview=null;
@@ -323,11 +323,11 @@
      const next=request(db,get(),now(),localZone,crypto.randomUUID());
       next.routineDate=w.FocusGrowthRoutineResult?.date();
      if(capability){next.directReturn=true;localStorage.setItem(requestKey,JSON.stringify(next));}
-     req=next;resultText='';preview=null;directBlocked=false;
+     req=next;resultText='';preview=null;directBlocked=false;manualOpen=false;clipboardFallback=false;
      notice=capability?'自动回传已启用。复制并发送 Prompt 后，工作台会自动接收结果。':'请求已准备。自动回传尚未授权或本机版本不支持；本次可使用手动导入。';
     }
     doc.querySelector('[data-page="mail"]')?.click();
-     if(req){try{await navigator.clipboard.writeText(prompt(req));notice+=' 已复制审核指令，请在 ChatGPT 中直接粘贴发送。';}catch{notice+=' 剪贴板写入受限，请点击下方“复制审核请求”重试。';}}
+     if(req)await copyRequest();
    }catch(e){notice=e.message;}finally{preparing=false;}draw();if(req?.directReturn)void pollDirect();
   }
   async function pollDirect(){
@@ -347,7 +347,17 @@
     }catch(e){directBlocked=true;notice='已收到结果，但安全校验未通过，原数据保留：'+e.message;draw();}
    }catch(e){if(req===original&&notice!=='自动回传暂未连接：'+e.message){notice='自动回传暂未连接：'+e.message;draw();}}finally{directBusy=false;}
   }
-  async function clip(textarea){try{await navigator.clipboard.writeText(textarea.value);notice='已复制，请在已连接 Gmail 的 ChatGPT 对话中粘贴并发送。';draw();}catch{textarea.focus();textarea.select();}}
+  async function copyRequest(){
+    if(!req)return;
+    const text=prompt(req);let copied=false;
+    try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(text);copied=true;}}catch{}
+    if(!copied){const area=doc.createElement('textarea');area.value=text;area.style.position='fixed';area.style.top='-10000px';doc.body.append(area);try{area.select();copied=doc.execCommand('copy');}catch{}finally{area.remove();}}
+    clipboardFallback=!copied;
+    notice=copied?'已复制审核指令，请在 ChatGPT 中直接粘贴并发送。'+(req.directReturn?' 返回网页后自动接收结果。':' 本次需通过备用入口导入结果。'):'浏览器限制剪贴板写入，已展开备用复制框。';
+    draw();
+   }
+   function openChat(){w.open('https://chatgpt.com/','_blank','noopener,noreferrer');}
+   async function clip(textarea){try{await navigator.clipboard.writeText(textarea.value);notice='已复制，请在已连接 Gmail 的 ChatGPT 对话中粘贴并发送。';draw();}catch{textarea.focus();textarea.select();}}
   function inspect(){try{preview=stage(db,get(),req,resultText,now());notice='已生成导入预览，尚未写入工作台。';}catch(e){preview=null;notice='未导入：'+e.message;}draw();}
   function apply(){
    try{const fresh=stage(db,get(),req,resultText,now());const signature=x=>JSON.stringify([x.addedTasks,x.addedPlans,x.warnings,x.state.records]);need(preview&&signature(fresh)===signature(preview),'工作台已变化，请重新预览');
@@ -374,9 +384,9 @@
    const prioritySelect=make(row,'select');for(let p=0;p<=4;p++){const o=make(prioritySelect,'option','P'+p);o.value=p;o.selected=p===r.priority;}prioritySelect.onchange=()=>change(s=>{const a=s.records.find(x=>x.id===r.id);a.priority=Number(prioritySelect.value);s.feedback[a.threadId]={priority:a.priority,sender:a.sender,subject:a.subject};});
   }
   function header(parent,compact,s){
-   const row=make(parent,'div',null,'panelhead');make(row,'h2',compact?'今日重要邮件':'邮件管理');const buttons=make(row,'div',null,'headrow');button(buttons,'生成并复制 GPT 审核指令',prepare,'primary small');if(compact)button(buttons,'查看全部',()=>doc.querySelector('[data-page="mail"]')?.click());else button(buttons,'审核规则',()=>{settingsOpen=!settingsOpen;draw();});
+   const row=make(parent,'div',null,'panelhead');make(row,'h2',compact?'今日重要邮件':'邮件管理');const buttons=make(row,'div',null,'headrow');button(buttons,'生成并复制 GPT 审核指令',prepare,'primary small');if(compact)button(buttons,'查看全部',()=>doc.querySelector('[data-page="mail"]')?.click());else{button(buttons,'打开 ChatGPT',openChat);button(buttons,'审核规则',()=>{settingsOpen=!settingsOpen;draw();});}
    make(parent,'p','ChatGPT 直接读取 Gmail · 仅手动 · 上次完整审核：'+date(s.lastSuccess)+' · '+localZone,'muted'+(compact?' fg-mail-home-meta':''));
-   if(notice&&!compact)make(parent,'p',notice,'notice');
+   if(!compact){make(parent,'p','将复制的审核指令粘贴到 ChatGPT 对话并发送。返回网页后自动检查回传，无须复制 JSON；自动回传不可用时使用备用入口。','muted');if(notice)make(parent,'p',notice,'notice');}
   }
   let homeMailOpen=true;const homeMailExpanded=new Set();
   function draw(){
@@ -386,7 +396,23 @@
    const sorted=[...s.records].sort((a,b)=>a.priority-b.priority||b.receivedAt.localeCompare(a.receivedAt)),important=sorted.filter(r=>r.priority<=2&&active(r));
    const meta=home.querySelector('.fg-mail-home-meta');if(meta)meta.textContent+=' · 待处理重要邮件 '+important.length;if(important.length){const list=make(home,'details',null,'fg-home-mail-list');list.open=homeMailOpen;const summary=make(list,'summary','待处理重要邮件（'+important.length+'）');summary.title='展开或收起邮件标题';list.addEventListener('toggle',()=>{homeMailOpen=list.open});for(const r of important){const item=make(list,'details',null,'fg-home-mail-item');item.open=homeMailExpanded.has(r.id);item.addEventListener('toggle',()=>{if(item.open)homeMailExpanded.add(r.id);else homeMailExpanded.delete(r.id)});make(item,'summary',r.subject||'无主题');const detail=make(item,'div',null,'fg-home-mail-detail');make(detail,'p',r.sender+' · '+date(r.receivedAt),'muted');make(detail,'p',r.summary);const link=make(detail,'a','查看原邮件');link.href=core.gmailLink(r);link.target='_blank';link.rel='noopener noreferrer';}}
    if(settingsOpen){const box=make(panel,'div',null,'notice');make(box,'p','范围：Gmail 主要收件箱；推广排除；奖学金、博士培养和实际学术事项优先；普通订阅降一级；普通操作确认邮件降两级，不自动创建核查任务；明确异常安全事件不降级。额外偏好可以直接编辑，无需升级程序。');const edit=make(box,'textarea');edit.rows=4;edit.maxLength=2000;edit.value=s.preference;button(box,'保存额外偏好',()=>change(t=>{t.preference=edit.value.trim();}));button(box,'读取旧版已有摘要（可选）',legacyImport);make(box,'p','邮件摘要、ID、反馈和草稿保留在此浏览器的工作台数据中，不上传公开仓库；新增任务和排程走原私有同步。浏览器数据不是独立加密库，清除站点数据前请导出工作台备份。旧本机邮件数据不会被删除。','muted');}
-   if(req){const box=make(panel,'div',null,'notice');const range=reviewWindowInfo(s,req);if(range.resuming)make(box,'p','继续上次未完成的审核批次，保留原检索窗口。','muted');make(box,'p',(range.initial?'首次审核范围：':'新增审核范围：')+date(range.newStart)+' 至 '+date(req.windowEnd));make(box,'p','实际检索范围：'+date(req.windowStart)+' 至 '+date(req.windowEnd)+(range.bufferMinutes>0?'（含 '+Math.round(range.bufferMinutes*100)/100+' 分钟防遗漏缓冲）':'')+' · 已知邮件 '+req.knownMessageIds.length+' 封（自动排除）','muted');const ta=make(box,'textarea');ta.readOnly=true;ta.rows=4;ta.value=prompt(req);button(box,'复制审核请求',()=>clip(ta));if(req.directReturn){make(box,'p','自动回传：'+(directBlocked?'已暂停，待处理':'等待 GPT 提交结果（无需复制 JSON）'),'muted');button(box,'重新检查回传',()=>{directBlocked=false;void pollDirect();});button(box,'取消本次请求',()=>{clearRequest();notice='已取消本次请求，未修改邮件或任务。';draw();});}const link=make(box,'a',' 打开 ChatGPT');link.href='https://chatgpt.com/';link.target='_blank';link.rel='noopener noreferrer';const input=make(box,'textarea');input.rows=7;input.placeholder='粘贴 ChatGPT 返回的完整 JSON';input.value=resultText;input.oninput=()=>{resultText=input.value;if(preview){preview=null;notice='结果已修改，请重新预览。';}};button(box,'预览导入',inspect,'primary small');if(preview){make(box,'p','已审核 '+preview.reviewed+' 封 · 新增任务 '+preview.addedTasks.length+' · 新增排程 '+preview.addedPlans.length+(preview.coverage.complete?' · 完整':' · 未完成，保留审核时间'));for(const t of preview.addedTasks)make(box,'p','任务：'+t.name);for(const p of preview.addedPlans)make(box,'p','排程：'+p.date+' '+String(Math.floor(p.start/60)).padStart(2,'0')+':'+String(p.start%60).padStart(2,'0')+' · '+p.duration+' 分钟');for(const x of preview.warnings)make(box,'p',x,'fg-mail-conflict');button(box,'确认导入并生成任务',apply,'primary small');}}
+   if(req){
+     const box=make(panel,'div',null,'sub');const range=reviewWindowInfo(s,req);
+     const head=make(box,'div',null,'panelhead');make(head,'h3','本次审核');
+     make(head,'small',req.directReturn?(directBlocked?'回传暂停':directBusy?'检查回传中':'等待 GPT 回传'):'手动回传模式');
+     make(box,'p',(range.resuming?'继续上次未完成批次 · ':'')+(range.initial?'首次审核范围：':'新增审核范围：')+date(range.newStart)+' 至 '+date(req.windowEnd),'muted');
+     const actions=make(box,'div',null,'headrow');
+     button(actions,'重新复制指令',copyRequest);
+     if(req.directReturn)button(actions,'检查回传',()=>{directBlocked=false;void pollDirect();});
+     button(actions,'取消本次请求',()=>{clearRequest();notice='已取消本次请求，未修改邮件或任务。';draw();});
+     if(clipboardFallback){const fallback=make(box,'div',null,'notice');make(fallback,'p','自动复制失败，请手动复制以下指令。');const ta=make(fallback,'textarea');ta.readOnly=true;ta.rows=4;ta.value=prompt(req);button(fallback,'重试复制',copyRequest);}
+     const manual=make(box,'details');manual.open=manualOpen;manual.addEventListener('toggle',()=>{manualOpen=manual.open;});
+     make(manual,'summary',req.directReturn?'备用：手动导入结果':'手动导入结果（自动回传不可用）');
+     make(manual,'p','仅在自动回传不可用时使用。粘贴 GPT 返回的完整 JSON 并核验。','muted');
+     const input=make(manual,'textarea');input.rows=7;input.placeholder='粘贴 ChatGPT 返回的完整 JSON';input.value=resultText;input.oninput=()=>{resultText=input.value;if(preview){preview=null;notice='结果已修改，请重新预览。';}};
+     button(manual,'预览导入',inspect,'primary small');
+     if(preview){make(manual,'p','已审核 '+preview.reviewed+' 封 · 新增任务 '+preview.addedTasks.length+' · 新增排程 '+preview.addedPlans.length+(preview.coverage.complete?' · 完整':' · 未完成，保留审核时间'));for(const t of preview.addedTasks)make(manual,'p','任务：'+t.name);for(const p of preview.addedPlans)make(manual,'p','排程：'+p.date+' '+String(Math.floor(p.start/60)).padStart(2,'0')+':'+String(p.start%60).padStart(2,'0')+' · '+p.duration+' 分钟');for(const x of preview.warnings)make(manual,'p',x,'fg-mail-conflict');button(manual,'确认导入并生成任务',apply,'primary small');}
+    }
    const row=make(panel,'div',null,'headrow');const input=make(row,'input');input.placeholder='搜索邮件';input.value=search;const statuses=make(row,'select');for(const [k,v] of [['active','待处理及处理中'],['all','全部'],['done','已处理'],['ignored','已忽略']]){const o=make(statuses,'option',v);o.value=k;o.selected=k===filter;}const levels=make(row,'select');for(const k of ['all','0','1','2','3','4']){const o=make(levels,'option',k==='all'?'所有重要性':'P'+k);o.value=k;o.selected=k===level;}
    const bulk=button(row,'',()=>{
     try{
