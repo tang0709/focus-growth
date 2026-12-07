@@ -326,6 +326,7 @@
      notice=capability?'自动回传已启用。复制并发送 Prompt 后，工作台会自动接收结果。':'请求已准备。自动回传尚未授权或本机版本不支持；本次可使用手动导入。';
     }
     doc.querySelector('[data-page="mail"]')?.click();
+     if(req){try{await navigator.clipboard.writeText(prompt(req));notice+=' 已复制审核指令，请在 ChatGPT 中直接粘贴发送。';}catch{notice+=' 剪贴板写入受限，请点击下方“复制审核请求”重试。';}}
    }catch(e){notice=e.message;}finally{preparing=false;}draw();if(req?.directReturn)void pollDirect();
   }
   async function pollDirect(){
@@ -372,7 +373,7 @@
    const prioritySelect=make(row,'select');for(let p=0;p<=4;p++){const o=make(prioritySelect,'option','P'+p);o.value=p;o.selected=p===r.priority;}prioritySelect.onchange=()=>change(s=>{const a=s.records.find(x=>x.id===r.id);a.priority=Number(prioritySelect.value);s.feedback[a.threadId]={priority:a.priority,sender:a.sender,subject:a.subject};});
   }
   function header(parent,compact,s){
-   const row=make(parent,'div',null,'panelhead');make(row,'h2',compact?'今日重要邮件':'邮件管理');const buttons=make(row,'div',null,'headrow');button(buttons,'使用 GPT 审核邮件',prepare,'primary small');if(compact)button(buttons,'查看全部',()=>doc.querySelector('[data-page="mail"]')?.click());else button(buttons,'审核规则',()=>{settingsOpen=!settingsOpen;draw();});
+   const row=make(parent,'div',null,'panelhead');make(row,'h2',compact?'今日重要邮件':'邮件管理');const buttons=make(row,'div',null,'headrow');button(buttons,'生成并复制 GPT 审核指令',prepare,'primary small');if(compact)button(buttons,'查看全部',()=>doc.querySelector('[data-page="mail"]')?.click());else button(buttons,'审核规则',()=>{settingsOpen=!settingsOpen;draw();});
    make(parent,'p','ChatGPT 直接读取 Gmail · 仅手动 · 上次完整审核：'+date(s.lastSuccess)+' · '+localZone,'muted'+(compact?' fg-mail-home-meta':''));
    if(notice&&!compact)make(parent,'p',notice,'notice');
   }
