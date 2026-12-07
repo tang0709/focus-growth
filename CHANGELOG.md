@@ -1,3 +1,9 @@
+## 2026-12-07 · Compact GPT mail workflow and daily routines
+
+- Generate date-keyed daily mail and research tasks; complete them after validated return events, without inventing actual work durations.
+- Align mail prompt/return controls with the research interface. Copy directly, hide prompt text unless clipboard fails, collapse manual JSON fallback, retain cancellation and validation.
+- JavaScript syntax and routine idempotency checks passed; browser clipboard and end-to-end return remain unverified.
+
 ## 2026-12-02 · Plain-language recommendations and shared research glossary
 
 - Configuration v3 restores one qualified abstract exception per batch while keeping lawful full-text access and RMIT subscription access preferred. Require accessible plain-language analysis and a structured per-paper glossary for new recommendation events.
