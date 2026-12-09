@@ -1,3 +1,9 @@
+## 2026-12-09 · Research reading layout
+
+- Give core/exploration cards restrained blue/teal accents, explicit evidence states, score bars and a prominent plain-language hook. Show the existing analysis by default, grouping original bracket-headed text by method, evidence, implications and limitations without rewriting historical data.
+- Improve glossary explanation hierarchy with English terms, aliases, example and matching context from the public analysis when invoked from a paper. Future prompts request five clearly labelled sections and more concrete definitions and examples.
+- Preserve expanded/collapsed analysis state, reading controls, existing records and routine completion. Syntax and synthetic rendering checks; production browser interactions remain unverified.
+
 ## 2026-12-09 · Compact upcoming date countdown
 
 - Add a home-only, read-only countdown for the next date in each of two anonymous attention groups. Use China calendar dates, show today when due, advance the following day, and hide expired groups.
