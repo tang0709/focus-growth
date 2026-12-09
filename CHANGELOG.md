@@ -1,3 +1,9 @@
+## 2026-12-09 · Compact upcoming date countdown
+
+- Add a home-only, read-only countdown for the next date in each of two anonymous attention groups. Use China calendar dates, show today when due, advance the following day, and hide expired groups.
+- Refresh on navigation, visibility return, and a 30-second interval. No task, work-history, or sync-state writes; no personal identifiers or event details.
+- Six deterministic date-boundary tests passed, including midnight, year rollover and expiration; production browser rendering remains unverified.
+
 ## 2026-12-07 · Compact GPT mail workflow and daily routines
 
 - Generate date-keyed daily mail and research tasks; complete them after validated return events, without inventing actual work durations.
