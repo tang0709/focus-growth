@@ -567,7 +567,7 @@
         var remoteArchive = state.bases.papers?.value;
         if (pending && remoteArchive && Array.isArray(pending.baseline)) {
           var oldIds = new Set(pending.baseline);
-          var matched = remoteArchive.papers.some(p=>(p.events||[]).some(e=>e.date===pending.date && e.configVersion===pending.configVersion && !oldIds.has(e.id)));
+          var matched = remoteArchive.papers.some(p=>(p.events||[]).some(e=>e.date===pending.date && e.configVersion===pending.configVersion && !String(e.batchId||'').startsWith('scholar-alert-') && !String(e.id||'').startsWith('scholar-alert-') && !oldIds.has(e.id)));
           if (matched && window.FocusGrowthRoutineResult?.complete("research",pending.date)) {
             delete state.reminder.pendingRoutine;
             save();
@@ -1041,5 +1041,17 @@
   document.addEventListener("visibilitychange", function () { if (!document.hidden) { remind(); void pollRecommendationReturn(); } });
   remind();
   nativeSync.cycle();
-  window.FocusGrowthResearch = { render: render, refresh: fetchRemote, getConfigVersion: function () { return state.config.version; } };
+  // A mail review may use only a verified public research baseline. Never include notes or answers.
+  function mailRoutingContext() {
+    try {
+      if (STORE !== "fg-research-v1" || storeUnreadable || localStorage.getItem(STORE) !== storedRaw ||
+          !githubFresh || state.configDirty || state.paperDirty || state.queue.config || state.queue.papers ||
+          state.conflicts.config || state.conflicts.papers || !state.bases.config || !state.bases.papers ||
+          !S.equal(state.config, state.bases.config.value) ||
+          !/^[a-f0-9]{40}$/.test(state.bases.config.blobSha)) return {ready:false};
+      return {ready:true,configBlobSha:state.bases.config.blobSha,configVersion:state.config.version,
+        excludeKeys:Array.from(new Set(state.papers.filter(p=>p.deletedAt||p.status==="已完成"||p.thoroughlyReadAt).map(C.keyOf).filter(Boolean)))};
+    } catch (_) { return {ready:false}; }
+  }
+  window.FocusGrowthResearch = { render: render, refresh: fetchRemote, getConfigVersion: function () { return state.config.version; }, mailRoutingContext: mailRoutingContext };
 })();
