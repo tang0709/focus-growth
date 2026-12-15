@@ -305,7 +305,7 @@
   function library() {
     var papers = filtered(), leads=libraryLeads(state.papers,state.candidates,ui), totalLeads=libraryLeads(state.papers,state.candidates,{}).length;
     return '<div class="r-intro"><div><h2>文献库</h2><p>支持关键词、作者、期刊、DOI和研究方向检索。阅读反馈与笔记先保留在独立的科研本地存储。</p></div>' +
-      '<b>' + state.papers.filter(function (p) { return !p.deletedAt; }).length + totalLeads + ' 篇</b></div>' +
+      '<b>' + (state.papers.filter(function (p) { return !p.deletedAt; }).length + totalLeads) + ' 篇</b></div>' +
       '<form id="r-filter" class="r-filter"><input name="q" placeholder="检索标题、作者、期刊、DOI、关键词" value="' + attr(ui.query) + '">' +
       '<label>首次发表起日 <input type="date" name="from" value="' + attr(ui.from) + '"></label>' +
       '<label>首次发表止日 <input type="date" name="to" value="' + attr(ui.to) + '"></label>' +
@@ -321,8 +321,10 @@
       '<button type="submit">筛选</button></form>' +
       '<div class="r-actions">' + actionButton("import", "粘贴并验证 ChatGPT JSON") +
       actionButton("sync-papers", "复制科研归档同步指令") + actionButton("refresh", "检查 GitHub 最新文件") + '</div>' +
+      (leads.length?'<section class="r-intro"><div><h2>补充收录 · '+leads.length+' 篇</h2><p>高相关或有创新启发的文献直接收录于此，不受日常两篇推荐名额限制；未完成核验的项目明确标注。</p></div></section><div class="r-cards">'+leads.map(libraryLeadCard).join('')+'</div>':'') +
+      (papers.length&&leads.length?'<section class="r-intro"><div><h2>已评估文献 · '+papers.length+' 篇</h2></div></section>':'') +
       '<div class="r-cards">' + (papers.length ? papers.map(function (p) { return paperCard(p); }).join("") :
-      (leads.length?'':'<div class="r-empty">没有符合当前条件的论文。</div>')) + '</div>' + (leads.length?'<section class="r-intro"><div><h2>补充收录 · '+leads.length+' 篇</h2><p>高相关或有创新启发的文献直接收录于此，不受日常两篇推荐名额限制；未完成核验的项目明确标注。</p></div></section><div class="r-cards">'+leads.map(libraryLeadCard).join('')+'</div>':'');
+      (leads.length?'':'<div class="r-empty">没有符合当前条件的论文。</div>')) + '</div>';
   }
   function candidates() {
     var list = state.candidates.filter(function (c) { return c.status !== "已排除" && c.source !== "public-literature"; });
