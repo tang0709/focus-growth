@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "revision": 2,
-  "updatedAt": "2026-12-01T08:17:06.639Z",
+  "revision": 3,
+  "updatedAt": "2026-12-15T04:43:40.000Z",
   "papers": [
     {
       "doi": "10.1002/adma.75697",
@@ -433,7 +433,108 @@
       "deletedAt": null
     }
   ],
-  "candidates": [],
+  "candidates": [
+    {
+      "id": "url:https://arxiv.org/abs/2612.14733",
+      "doi": "",
+      "sourceUrl": "https://arxiv.org/abs/2612.14733",
+      "status": "待推荐",
+      "priority": "low",
+      "addedAt": "2026-12-15T04:43:40.000Z",
+      "source": "public-literature",
+      "note": "Editability Map-Guided Morphing for 4D Gaussian Head Avatar Stylization；arXiv 预印本，数字头像几何编辑，非物理4D制造。正式发表与研究匹配度待核实。"
+    },
+    {
+      "id": "doi:10.1145/3828611.3845644",
+      "doi": "10.1145/3828611.3845644",
+      "sourceUrl": "https://doi.org/10.1145/3828611.3845644",
+      "status": "优先推荐",
+      "priority": "high",
+      "addedAt": "2026-12-15T04:43:40.000Z",
+      "source": "public-literature",
+      "note": "ShrInkjet: 4D Printing Smooth Surfaces by Inkjet-Controlled Shrinkage–Origami Hybridization；Ko Fujino, Tomohiro Tachi, Takeo Igarashi, Koya Narumi；ACM SCF 2026。热收缩薄膜与UV喷墨、折纸混合制造，直接相关，优先阅读。官方论文清单核实标题与作者；DOI为待核实线索，首次在线日期、全文及会议质量未确认。https://scf.acm.org/2026/papers.html"
+    },
+    {
+      "id": "doi:10.1145/3828611.3845654",
+      "doi": "10.1145/3828611.3845654",
+      "sourceUrl": "https://doi.org/10.1145/3828611.3845654",
+      "status": "待推荐",
+      "priority": "medium",
+      "addedAt": "2026-12-15T04:43:40.000Z",
+      "source": "public-literature",
+      "note": "3D Punch Needle: Combining Punch Needle with Perforated 3D-Printed Shells；Ruri Washiya, Haruki Takahashi, Yuki Igarashi；ACM SCF 2026。刚柔复合制造。官方会议清单核实标题与作者；DOI为待核实线索，首次在线日期、全文和会议资格待核实。https://scf.acm.org/2026/demos.html"
+    },
+    {
+      "id": "doi:10.1002/aisy.70667",
+      "doi": "10.1002/aisy.70667",
+      "sourceUrl": "https://doi.org/10.1002/aisy.70667",
+      "status": "优先推荐",
+      "priority": "high",
+      "addedAt": "2026-12-15T04:43:40.000Z",
+      "source": "public-literature",
+      "note": "Remote Haptic Localization Through Wrist-Based Actuation: Experimental Characterization and Biomechanical Modeling；Alix S. Macklin 等；Advanced Intelligent Systems。腕部振动产生手部远程触觉，具有可穿戴与力学启发。Wiley Early View与独立报道核对；DOI、首次在线日、全文和质量门槛待核实。https://advanced.onlinelibrary.wiley.com/toc/26404567/0/0"
+    },
+    {
+      "id": "doi:10.3390/a19121069",
+      "doi": "10.3390/a19121069",
+      "sourceUrl": "https://doi.org/10.3390/a19121069",
+      "status": "待推荐",
+      "priority": "medium",
+      "addedAt": "2026-12-15T04:43:40.000Z",
+      "source": "public-literature",
+      "note": "An Algorithm for Automated Design of 3D Printed Assistive Devices for People with Specific Needs；Ivan Chavdarov 等；Algorithms，2026-12-03版本记录。个性化辅助器具CAD自动化；质量门槛待核实。https://www.mdpi.com/1999-4893/19/12/1069"
+    },
+    {
+      "id": "doi:10.1145/3828643.3858918",
+      "doi": "10.1145/3828643.3858918",
+      "sourceUrl": "https://doi.org/10.1145/3828643.3858918",
+      "status": "优先推荐",
+      "priority": "high",
+      "addedAt": "2026-12-15T04:43:40.000Z",
+      "source": "public-literature",
+      "note": "SonoFold: Computational Design and Fabrication of Deployable Origami Products with Acoustic Tunability；Naoki Kobayashi 等；SCF 2026 Adjunct海报。声学可调折纸与形态功能编程，优先评估创新性。官方海报与WISS程序确认研究；DOI为待核实线索，在线日期和证据待核实。https://scf.acm.org/2026/posters.html"
+    },
+    {
+      "id": "doi:10.1145/3828643.3858293",
+      "doi": "10.1145/3828643.3858293",
+      "sourceUrl": "https://doi.org/10.1145/3828643.3858293",
+      "status": "待推荐",
+      "priority": "low",
+      "addedAt": "2026-12-15T04:43:40.000Z",
+      "source": "public-literature",
+      "note": "Working in Total Darkness: Parametric Design and 3D Printing of Tools for the Safelight-Free Wet-Plate Darkroom；Chinatsu Ozawa, Yoichi Ochiai；SCF 2026。实验室主页确认研究；DOI为待核实线索，正式在线日期与会议资格未确认。https://digitalnature.slis.tsukuba.ac.jp/2026/11/working-in-total-darkness/"
+    },
+    {
+      "id": "doi:10.1145/3829251.3839413",
+      "doi": "10.1145/3829251.3839413",
+      "sourceUrl": "https://doi.org/10.1145/3829251.3839413",
+      "status": "待推荐",
+      "priority": "medium",
+      "addedAt": "2026-12-15T04:43:40.000Z",
+      "source": "public-literature",
+      "note": "EV-Koto: A Wearable Electro-Vibrotactile Display for Virtual Koto Performance；Yuqi Tan, Izumi Mizoguchi, Hiroyuki Kajimoto；SIGGRAPH Asia 2026 Emerging Technologies。电刺激与振动结合的可穿戴交互；展示类别不等同顶会技术论文，DOI为待核实线索。https://sa2026.conference-schedule.org/presentation/?id=emt_127&sess=sess275"
+    },
+    {
+      "id": "doi:10.1145/3829251.3839422",
+      "doi": "10.1145/3829251.3839422",
+      "sourceUrl": "https://doi.org/10.1145/3829251.3839422",
+      "status": "优先推荐",
+      "priority": "high",
+      "addedAt": "2026-12-15T04:43:40.000Z",
+      "source": "public-literature",
+      "note": "PneuStep: A Soft Pneumatic-based Foot Haptic Device for Walking Experience on Different Terrains in VR；Huzhaorui Kang 等；SIGGRAPH Asia 2026 Emerging Technologies。足弓连续力和振动反馈，与可穿戴足部结构相关；官方会议与作者主页核实研究，DOI和首次在线日期待核实。https://sa2026.conference-schedule.org/presentation/?id=emt_147&sess=sess275"
+    },
+    {
+      "id": "url:https://arxiv.org/abs/2611.37505",
+      "doi": "",
+      "sourceUrl": "https://arxiv.org/abs/2611.37505",
+      "status": "待推荐",
+      "priority": "medium",
+      "addedAt": "2026-12-15T04:43:40.000Z",
+      "source": "public-literature",
+      "note": "Vibe Coding Reality: Rapid Prototyping of Spatially Aware Augmented Reality Applications；Jan Kolberg, Michael Pabst, Shohei Mori, Dieter Schmalstieg；arXiv 预印本。语义场景图驱动空间AR原型，作者主页交叉核验；尚未确认正式发表及质量门槛。"
+    }
+  ],
   "recommendationEvents": [],
   "journalCache": []
 }
