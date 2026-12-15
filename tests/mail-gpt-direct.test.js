@@ -159,3 +159,12 @@ test('failed paper routing can retain the original review window; successful ign
  assert.equal(finished.state.records[0].priority,4);assert.equal(finished.state.records[0].status,'ignored');assert.equal(finished.addedTasks.length,0);
  assert.ok(req(finished.workspace,finished.state).knownMessageIds.includes(a.messageId));
 });
+
+test('recover an earlier automatic request only at matching cursor and revision',()=>{
+ const w=ws(),s=g.empty();s.revision=14;s.lastSuccess='2026-12-02T07:11:45.000Z';
+ const link={requestId:ID,revision:14,windowStart:'2026-12-02T07:01:45.000Z',windowEnd:'2026-12-15T04:43:40.000Z',timeZone:'Asia/Shanghai',routineDate:'2026-12-15'};
+ const r=g.recoverDirectRequest(w,s,link,'2026-12-15T05:00:00.000Z');assert.equal(r.directReturn,true);assert.equal(r.requestId,ID);assert.equal(r.routineDate,link.routineDate);assert.equal(r.windowStart,link.windowStart);assert.equal(r.windowEnd,link.windowEnd);
+ assert.throws(()=>g.recoverDirectRequest(w,{...s,revision:15},link,'2026-12-15T05:00:00.000Z'));
+ assert.throws(()=>g.recoverDirectRequest(w,s,{...link,windowStart:'2026-12-02T07:02:45.000Z'},'2026-12-15T05:00:00.000Z'));
+ assert.throws(()=>g.recoverDirectRequest(w,s,link,'2026-12-14T05:00:00.000Z'));
+});
