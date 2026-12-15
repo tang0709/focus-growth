@@ -135,3 +135,27 @@ test('private result validates request, coverage and revision; replay is rejecte
  assert.throws(()=>g.directStage(w,s,r,{ready:true,result:raw.replace(ID,'bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee')},NOW));
  assert.throws(()=>g.directStage(w,s,r,{ready:true,result:result(r,[item()],{candidateCount:2})},NOW));
 });
+
+test('Tao Ye Scholar routing has a bounded sender-specific exception and retains the primary query',()=>{
+ const r=req(ws());
+ assert.match(r.query,/category:primary/);
+ assert.match(r.scholarQuery,/from:scholaralerts-noreply@google.com/);
+ assert.match(r.scholarQuery,/subject:"Ye Tao"/);
+ assert.match(r.scholarQuery,/subject:"Tao Ye"/);
+ assert.match(r.scholarQuery,/subject:"陶冶"/);
+ assert.match(r.scholarQuery,/-category:promotions -in:spam -in:trash/);
+ assert.ok(r.scholarQuery.endsWith(r.query.slice(r.query.indexOf('after:'))));
+ const p=g.prompt({...r,directReturn:true,researchRouting:{ready:true,configBlobSha:'a'.repeat(40),excludeKeys:[]}});
+ assert.match(p,/contract.importPapers/);assert.match(p,/sync.project/);
+ assert.match(p,/research\/data\/papers\.json/);
+ assert.match(p,/scholar-alert-/);assert.match(p,/unreadCount/);assert.match(p,/status=ignored/);
+ assert.match(p,/严禁公开/);
+});
+test('failed paper routing can retain the original review window; successful ignored receipt is deduplicated without tasks',()=>{
+ const w=ws(),r=req(w),a={...item(),subject:'Ye Tao (陶冶) - new related research',sender:'scholaralerts-noreply@google.com',baselinePriority:3,routineSubscription:true,status:'ignored',tasks:[],summary:'论文已核验并归档。'};
+ const partial=g.stage(w,g.empty(),r,result(r,[],{complete:false,candidateCount:1,unreadCount:1}),NOW);
+ assert.equal(partial.state.lastSuccess,null);assert.deepEqual(partial.state.pendingWindow,{start:r.windowStart,end:r.windowEnd});
+ const finished=g.stage(w,g.empty(),r,result(r,[a]),NOW);
+ assert.equal(finished.state.records[0].priority,4);assert.equal(finished.state.records[0].status,'ignored');assert.equal(finished.addedTasks.length,0);
+ assert.ok(req(finished.workspace,finished.state).knownMessageIds.includes(a.messageId));
+});
