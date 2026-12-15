@@ -285,10 +285,27 @@
       '<div class="r-cards">' + (selected.length ? selected.map(function (x) { return paperCard(x.paper, x.event.track); }).join("") :
       '<div class="r-empty">尚未生成第一批论文推荐。这里不会预装虚构文献。通过推荐指令启动 ChatGPT 的真实检索。</div>') + '</div>';
   }
+  function libraryLeads(papers,candidates,filters) {
+    const known=new Set(papers.map(C.keyOf));
+    if((filters.status&&filters.status!=="all")||(filters.track&&filters.track!=="all")||filters.from||filters.to)return [];
+    const words=[filters.query,filters.venue,filters.author,filters.topic].map(x=>String(x||"").trim().toLowerCase()).filter(Boolean);
+    return candidates.filter(c=>c.source==="public-literature"&&c.status!=="已排除"&&c.status!=="已推荐"&&!known.has(c.id)&&
+      words.every(w=>[c.note,c.doi,c.sourceUrl].join(" ").toLowerCase().includes(w)))
+      .sort((a,b)=>({high:0,medium:1,low:2}[a.priority]??3)-({high:0,medium:1,low:2}[b.priority]??3)||b.addedAt.localeCompare(a.addedAt));
+  }
+  function libraryLeadCard(c) {
+    const parts=String(c.note||"").split("；"),title=parts.shift()||c.doi||c.sourceUrl;
+    const rest=parts.join("；"),url=C.safeUrl(c.sourceUrl);
+    return '<article class="r-paper r-paper-core"><div class="r-paper-header"><div><div class="r-paper-eyebrow"><span class="r-category">补充文献</span><small>收录 '+esc(shortDate(c.addedAt))+'</small></div><h3>'+termText(title)+'</h3></div><span class="r-kind r-evidence-unverified">'+(c.priority==="high"?"优先阅读":"待评估")+'</span></div>'+
+      '<p class="r-meta">'+esc(c.doi||"DOI 待核实")+'</p><section class="r-paper-hook"><h4>科研价值与核验状态</h4><p class="r-reason">'+termText(rest||"待核实研究内容")+'</p></section>'+
+      '<p class="r-muted">收录与正式推荐分开；未经核阅的评分、原始摘要和发表日期不作推断。</p><div class="r-actions">'+
+      (url?'<a href="'+attr(url)+'" target="_blank" rel="noopener noreferrer">查看论文来源</a>':"")+
+      '<label>处理状态 <select data-r-candidate="'+attr(c.id)+'">'+C.CANDIDATE_STATUSES.filter(s=>s!=="已推荐").map(s=>'<option'+(s===c.status?' selected':'')+'>'+esc(s)+'</option>').join("")+'</select></label></div></article>';
+  }
   function library() {
-    var papers = filtered();
+    var papers = filtered(), leads=libraryLeads(state.papers,state.candidates,ui), totalLeads=libraryLeads(state.papers,state.candidates,{}).length;
     return '<div class="r-intro"><div><h2>文献库</h2><p>支持关键词、作者、期刊、DOI和研究方向检索。阅读反馈与笔记先保留在独立的科研本地存储。</p></div>' +
-      '<b>' + state.papers.filter(function (p) { return !p.deletedAt; }).length + ' 篇</b></div>' +
+      '<b>' + state.papers.filter(function (p) { return !p.deletedAt; }).length + totalLeads + ' 篇</b></div>' +
       '<form id="r-filter" class="r-filter"><input name="q" placeholder="检索标题、作者、期刊、DOI、关键词" value="' + attr(ui.query) + '">' +
       '<label>首次发表起日 <input type="date" name="from" value="' + attr(ui.from) + '"></label>' +
       '<label>首次发表止日 <input type="date" name="to" value="' + attr(ui.to) + '"></label>' +
@@ -305,10 +322,10 @@
       '<div class="r-actions">' + actionButton("import", "粘贴并验证 ChatGPT JSON") +
       actionButton("sync-papers", "复制科研归档同步指令") + actionButton("refresh", "检查 GitHub 最新文件") + '</div>' +
       '<div class="r-cards">' + (papers.length ? papers.map(function (p) { return paperCard(p); }).join("") :
-      '<div class="r-empty">没有符合当前条件的论文。</div>') + '</div>';
+      (leads.length?'':'<div class="r-empty">没有符合当前条件的论文。</div>')) + '</div>' + (leads.length?'<section class="r-intro"><div><h2>补充收录 · '+leads.length+' 篇</h2><p>高相关或有创新启发的文献直接收录于此，不受日常两篇推荐名额限制；未完成核验的项目明确标注。</p></div></section><div class="r-cards">'+leads.map(libraryLeadCard).join('')+'</div>':'');
   }
   function candidates() {
-    var list = state.candidates.filter(function (c) { return c.status !== "已排除"; });
+    var list = state.candidates.filter(function (c) { return c.status !== "已排除" && c.source !== "public-literature"; });
     return '<div class="r-intro"><div><h2>候选与待核实</h2><p>手动添加 DOI 或官方文章链接，只保存待核实线索，不自动伪造文献信息。</p></div></div>' +
       '<form id="r-candidate-form" class="r-filter"><input name="identifier" required placeholder="DOI 或官方论文 URL">' +
       '<button type="submit" class="r-primary">添加候选</button></form><div class="r-list">' +
