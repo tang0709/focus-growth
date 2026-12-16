@@ -117,9 +117,9 @@
     var key = keyOf(paper);
     if (!key) errors.push("缺少合法 DOI 或官方文献网址");
     if (typeof paper.title !== "string" || !paper.title.trim()) errors.push("缺少英文原标题");
-    if (!dateOnly(paper.firstOnlineDate)) errors.push("缺少合法首次在线发表日期");
+    if (!dateOnly(paper.firstOnlineDate) && !(paper.review && paper.firstOnlineDate === null && !(paper.events || []).length)) errors.push("缺少合法首次在线发表日期");
     if (!paper.quality || typeof paper.quality !== "object") errors.push("缺少期刊/会议核验资料");
-    if (!paper.evaluations || !Object.keys(paper.evaluations).length) errors.push("缺少评价");
+    if (!paper.evaluations || (!Object.keys(paper.evaluations).length && !(paper.review && !(paper.events || []).length))) errors.push("缺少评价");
     if (paper.evaluations) Object.keys(paper.evaluations).forEach(function (track) {
       var entry = paper.evaluations[track];
       if (track !== "core" && track !== "explore") { errors.push("不支持的推荐类别"); return; }
@@ -216,7 +216,7 @@
   function recommendationPrompt(config, papers, mode, topic, pending) {
     var opts = config || DEFAULT_CONFIG;
     var canonical = (papers || []).map(function (p) {
-      return { doi: normalizeDoi(p.doi), title: p.title, status: p.status, deletedAt: p.deletedAt || null,
+      return { doi: normalizeDoi(p.doi), sourceUrl: p.sourceUrl, title: p.title, status: p.status, deletedAt: p.deletedAt || null,
         lastRecommendedAt: (p.events || []).slice(-1)[0]?.date || null };
     });
     var instruction = [
@@ -235,7 +235,7 @@
       opts.glossaryRequired ? "每篇新增正式推荐必须提供 glossary 数组，逐一收录故事标题、中文分析、hook、innovation、limitations、英文摘要、关键词和阅读问题中实际使用的专业词、缩写与专业指标。词条格式 {term:中文标准术语,english:英文原名,aliases:[正文里的其他写法和缩写],definition:用两三句中文解释它是什么、如何理解及为何重要，避免用另一组未解释的术语循环定义,example:尽量给出一个直观例子或与近似概念的区别,sourceUrl:可选公开权威解释链接}。不要发明出处；不能确定的术语注明限于本文用法。不要把普通名词或作者名当术语。核对每个专业词至少对应一个词条或已收录的同义词；复用标准词条，避免重复。网页将自动关联并支持点击、检索。" : "建议附通俗术语解释。",
       "检索来源以期刊/论文官方英文页面等可核验来源为主；不使用简体中文网站；参考文献的真实性进行二次确认；在所有结论中区分事实与推断。",
       "同 DOI 同一主记录，多次推荐单独创建事件。重荐原则上间隔至少90天且未精读。网页 DOI 索引和 GitHub 任一方显示已完成、已删除或最近90天推荐过的论文均排除。回收站论文绝不自动重荐。不得改动网页任务数据。",
-      "按 research/SCHEMA.md 生成 {schemaVersion:1,papers:[...]}，每个正式推荐事件提供 id、date、track、configVersion、batchId、reason，同批使用同一个 batchId。提供 originalAbstract、summaryZh、readingQuestions.before 和 after；只保存有权复制的英文摘要。找不到必要来源或摘要的文献保留为待核实候选。\n仅允许通过 GitHub 连接器更新 tang0709/focus-growth 的 main 分支 research/data/papers.json；严禁修改配置、私有仓库、任务、邮件、权限或凭据，严禁公开个人笔记、阅读状态、兴趣反馈、回答及本地文件路径。\n读取正式仓库 research/core.js、contract.js、sync.js，使用当前规则校验导入、构造历史快照并执行公开投影；保留既有主记录、历史事件、回收站及候选，不得覆盖既有用户数据。仅在新增有效记录或事件时递增 revision 并更新时间。写入前再次读取最新 main 配置及归档文件，若配置不一致、归档基线 SHA 改变或有冲突则停止，不盲目覆盖。update_file 必须使用已核对的原始文件 blob SHA 条件写入。提交后按实际 commit SHA 回读并核对完整 JSON、blob SHA、唯一变更文件与 main 归属，核实后才能声称归档成功；Pages 部署与 GitHub 归档分别说明。\n成功时返回论文简报、实际提交 SHA 和工作台链接，不输出需要用户复制的长 JSON。若 GitHub 连接器不可用或无写权限，但已成功核验当前配置及历史记录，则保留原始合规 JSON 作为手动导入备用；配置、历史核验失败或并发冲突时停止。",
+      "按 research/SCHEMA.md 生成 {schemaVersion:1,papers:[...]}，每个正式推荐事件提供 id、date、track、configVersion、batchId、reason，同批使用同一个 batchId。提供 originalAbstract、summaryZh、readingQuestions.before 和 after；只保存有权复制的英文摘要。已按用户要求收入文献库的非正式推荐可以使用 review 字段保存真实的评估依据、未核实信息、来源及初评分，并保留空 events；不重复创建候选记录。只有符合正式推荐条件时才新增推荐事件。找不到必要来源或摘要的新检索文献保留为待核实候选。\n仅允许通过 GitHub 连接器更新 tang0709/focus-growth 的 main 分支 research/data/papers.json；严禁修改配置、私有仓库、任务、邮件、权限或凭据，严禁公开个人笔记、阅读状态、兴趣反馈、回答及本地文件路径。\n读取正式仓库 research/core.js、contract.js、sync.js，使用当前规则校验导入、构造历史快照并执行公开投影；保留既有主记录、历史事件、回收站及候选，不得覆盖既有用户数据。仅在新增有效记录或事件时递增 revision 并更新时间。写入前再次读取最新 main 配置及归档文件，若配置不一致、归档基线 SHA 改变或有冲突则停止，不盲目覆盖。update_file 必须使用已核对的原始文件 blob SHA 条件写入。提交后按实际 commit SHA 回读并核对完整 JSON、blob SHA、唯一变更文件与 main 归属，核实后才能声称归档成功；Pages 部署与 GitHub 归档分别说明。\n成功时返回论文简报、实际提交 SHA 和工作台链接，不输出需要用户复制的长 JSON。若 GitHub 连接器不可用或无写权限，但已成功核验当前配置及历史记录，则保留原始合规 JSON 作为手动导入备用；配置、历史核验失败或并发冲突时停止。",
       "本次网页配置 JSON：" + JSON.stringify(opts),
       "当前网页可见 DOI 索引（仍须以GitHub为准）：" + JSON.stringify(canonical)
     ];

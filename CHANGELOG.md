@@ -1,3 +1,8 @@
+## 2026-12-16 · Unified literature assessment archive
+
+- Review all ten public-literature leads against available official sources. Migrate them into ordinary paper master records with source provenance and actual evidence level, retain prior four records unchanged, and remove redundant candidate entries. Three main-text assessments, one related-version full-text assessment, and six partial assessments. Do not create recommendation events or claim unresolved venue qualification.
+- Use one literature card grid, same controls, provisional N/A scores and explicit unknown dates. Preserve source snapshots and reconcile differing candidate edits. Update contract, schema and resource versions. No private/task changes.
+
 ## 2026-12-09 · Research reading layout
 
 - Give core/exploration cards restrained blue/teal accents, explicit evidence states, score bars and a prominent plain-language hook. Show the existing analysis by default, grouping original bracket-headed text by method, evidence, implications and limitations without rewriting historical data.

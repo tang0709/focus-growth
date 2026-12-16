@@ -92,6 +92,10 @@
         candidates: keyed(["candidates"], base?.candidates, local.candidates, remote.candidates, item => item.id, false)
       });
     }
+    if (kind === "papers") {
+      // A migrated candidate survives in its master record. Preserve any differing local edit.
+      value.candidates=value.candidates.filter(c=>!value.papers.some(p=>p.review && equal(p.review.origin,c)));
+    }
     return { value, conflicts };
   }
 

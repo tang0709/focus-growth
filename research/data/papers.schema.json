@@ -95,7 +95,8 @@
         "type": {
           "enum": [
             "journal",
-            "conference"
+            "conference",
+            "preprint"
           ]
         },
         "verified": {
@@ -433,7 +434,14 @@
           "$ref": "#/$defs/text"
         },
         "firstOnlineDate": {
-          "$ref": "#/$defs/date"
+          "oneOf": [
+            {
+              "$ref": "#/$defs/date"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "authors": {
           "$ref": "#/$defs/labels"
@@ -462,7 +470,7 @@
         "evaluations": {
           "type": "object",
           "additionalProperties": false,
-          "minProperties": 1,
+          "minProperties": 0,
           "properties": {
             "core": {
               "$ref": "#/$defs/evaluation"
@@ -584,8 +592,155 @@
               }
             }
           }
+        },
+        "review": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "level",
+            "track",
+            "reviewedAt",
+            "scores",
+            "sources",
+            "origin"
+          ],
+          "properties": {
+            "level": {
+              "enum": [
+                "fulltext",
+                "related-fulltext",
+                "abstract",
+                "metadata"
+              ]
+            },
+            "track": {
+              "enum": [
+                "core",
+                "explore"
+              ]
+            },
+            "reviewedAt": {
+              "$ref": "#/$defs/date"
+            },
+            "scores": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "novelty",
+                "relevance",
+                "evidence",
+                "inspiration"
+              ],
+              "properties": {
+                "novelty": {
+                  "oneOf": [
+                    {
+                      "$ref": "config.schema.json#/$defs/score"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "relevance": {
+                  "oneOf": [
+                    {
+                      "$ref": "config.schema.json#/$defs/score"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "evidence": {
+                  "oneOf": [
+                    {
+                      "$ref": "config.schema.json#/$defs/score"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "inspiration": {
+                  "oneOf": [
+                    {
+                      "$ref": "config.schema.json#/$defs/score"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "sources": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 20,
+              "items": {
+                "$ref": "#/$defs/url"
+              }
+            },
+            "origin": {
+              "$ref": "#/$defs/candidate"
+            }
+          }
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "not": {
+              "required": [
+                "review"
+              ]
+            }
+          },
+          "then": {
+            "properties": {
+              "firstOnlineDate": {
+                "$ref": "#/$defs/date"
+              },
+              "evaluations": {
+                "minProperties": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "events"
+            ],
+            "properties": {
+              "events": {
+                "minItems": 1
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "firstOnlineDate": {
+                "$ref": "#/$defs/date"
+              },
+              "evaluations": {
+                "minProperties": 1
+              },
+              "quality": {
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "journal",
+                      "conference"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
     },
     "candidate": {
       "type": "object",

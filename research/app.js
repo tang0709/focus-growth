@@ -166,25 +166,28 @@
     dialog.showModal();
   }
   function qualityText(q) {
-    if (!q || !q.verified) return "期刊质量未核实";
+    if (q?.type==="preprint") return "预印本 · 正式发表待核实";
+    if (!q || !q.verified) return "期刊 / 会议资格待核实";
     var part = q.type === "conference" ? ("会议 " + (q.tier || "顶级会议")) :
       ["期刊", q.casZone ? "中科院" + q.casZone + "区" : "", typeof q.jif === "number" ? "JIF " + q.jif : ""].filter(Boolean).join(" · ");
     return termText(part) + "（" + esc(q.dataYear || "?") + "，核验 " + esc(q.verifiedAt || "?") + "）";
   }
   function scoreText(p, track) {
     var entry = p.evaluations && p.evaluations[track];
-    if (!entry) return "尚无评分";
+    var provisional = !entry && p.review;
+    if (!entry && !provisional) return "尚无评分";
+    var values=entry?.scores || provisional.scores;
     var names = { novelty: "创新性", relevance: "相关性", evidence: "证据质量", inspiration: "科研启发" };
     var chips = C.DIMENSIONS.map(function (k) {
-      var v=entry.scores?.[k], valid=typeof v==="number"&&Number.isFinite(v)&&v>=1&&v<=5;
+      var v=values?.[k], valid=typeof v==="number"&&Number.isFinite(v)&&v>=1&&v<=5;
       return '<div class="r-score-item"><span>'+names[k]+'</span><span class="r-score-track" aria-hidden="true"><i style="width:'+(valid?v*20:0)+'%"></i></span><b>'+(valid?esc(v.toFixed(1)):"N/A")+'</b></div>';
     }).join("");
-    var sum = C.scoreFor(p, track, state.config);
-    return '<div class="r-score-panel"><div class="r-score-overall"><small>综合科研评分</small><strong>'+(sum===null?"N/A":esc(sum.toFixed(2)))+'</strong>'+(sum===null?"":'<span> / 5</span>')+'</div><div class="r-score-grid">'+chips+'</div></div>';
+    var sum = entry ? C.scoreFor(p, track, state.config) : null;
+    return '<div class="r-score-panel"><div class="r-score-overall"><small>'+(provisional?"初评 · 综合分待定":"综合科研评分")+'</small><strong>'+(sum===null?"N/A":esc(sum.toFixed(2)))+'</strong>'+(sum===null?"":'<span> / 5</span>')+'</div><div class="r-score-grid">'+chips+'</div></div>';
   }
   function paperCard(p, selectedTrack) {
     var track = selectedTrack && p.evaluations && p.evaluations[selectedTrack] ? selectedTrack :
-      p.evaluations && p.evaluations.core ? "core" : "explore";
+      p.evaluations && p.evaluations.core ? "core" : p.evaluations && p.evaluations.explore ? "explore" : p.review?.track || "explore";
     var evidence = p.evaluations && p.evaluations[track] && p.evaluations[track].level;
     var safePaper = C.safeUrl(p.sourceUrl || (p.doi ? "https://doi.org/" + C.normalizeDoi(p.doi) : ""));
     var link = safePaper ? '<a href="' + attr(safePaper) + '" target="_blank" rel="noopener noreferrer">查看论文原文</a>' : "";
@@ -198,20 +201,25 @@
             esc(p.answers?.[phase]?.[index] || "") + '</textarea></li>';
         }).join("") + '</ol><button type="submit">保存' + (phase === "before" ? "阅读前" : "阅读后") + '回答</button></form>' : "";
     }
-    var qualified=C.qualityValid(p.quality,state.config), evidenceClass=!qualified?"unverified":evidence==="abstract-exception"?"abstract":"full";
+    var qualified=C.qualityValid(p.quality,state.config), isReview=!!p.review&&!latestEvent;
+    var reviewLabel={fulltext:"全文文本评估","related-fulltext":"相关版本全文初评",abstract:"摘要 / 官方说明初评",metadata:"元数据初评"};
+    var evidenceClass=isReview?(p.review.level==="fulltext"?"full":"unverified"):!qualified?"unverified":evidence==="abstract-exception"?"abstract":"full";
+    var label=isReview?reviewLabel[p.review.level]:!qualified?"待核实":evidence==="abstract-exception"?"摘要级例外":"全文评估";
     return '<article class="r-paper r-paper-'+(track==="core"?"core":"explore")+'" data-r-paper="' + attr(p.id || C.keyOf(p)) + '">' +
       '<div class="r-paper-header"><div><div class="r-paper-eyebrow"><span class="r-category">' + (track === "core" ? "核心研究" : "跨学科探索") +
-      '</span><small>首次发表 '+esc(shortDate(p.firstOnlineDate))+'</small></div><h3>' + termText(p.storyTitle || p.title) + '</h3>' +
+      '</span><small>'+(p.firstOnlineDate?((p.quality?.type==='preprint'?'首次公开 ':'首次发表 ')+esc(shortDate(p.firstOnlineDate))):'发表日期待核实')+'</small></div><h3>' + termText(p.storyTitle || p.title) + '</h3>' +
       '<p class="r-muted r-original-title">' + termText(p.title) + '</p></div><span class="r-kind r-evidence-'+evidenceClass+'">' +
-      (!qualified ? "待核实" : evidence === "abstract-exception" ? "摘要级例外" : "全文评估") + '</span></div>' +
+      label + '</span></div>' +
       '<p class="r-meta">' + esc(Array.isArray(p.authors) ? p.authors.join(", ") : p.authors || "作者待核实") +
       ' · ' + esc(p.venue || "刊物待核实") + ' · ' + qualityText(p.quality) +
       (C.safeUrl(p.quality?.source) ? ' · <a href="' + attr(C.safeUrl(p.quality.source)) +
         '" target="_blank" rel="noopener noreferrer">质量核验来源</a>' : "") + '</p>' +
+      (p.doi?'<p class="r-muted">DOI：'+esc(p.doi)+'</p>':'<p class="r-muted">正式 DOI 待核实</p>') +
       scoreText(p, track) +
+      (isReview?'<p class="r-muted">评估日期：'+esc(p.review.reviewedAt)+' · '+(qualified?"期刊/会议资格已通过":"尚未确认正式推荐资格")+' · 非每日推荐事件</p>':"") +
       (evidence === "abstract-exception" ? '<p class="r-warning">仅根据摘要等公开信息评价。证据质量与综合评分无法充分评估。</p>' : "") +
       '<section class="r-paper-hook"><h4>先读这一句 · 为什么值得关注</h4><p class="r-reason">' + termText(p.hook || p.innovation || p.summaryZh && p.summaryZh.slice(0, 170) || "尚无摘要") + '</p></section>' +
-      '<details class="r-analysis-disclosure" open><summary>研究解读 · 方法、结果与启发</summary>'+structuredAnalysis(p)+'</details>'+
+      '<details class="r-analysis-disclosure" open><summary>研究解读 · 方法、结果与启发</summary>'+structuredAnalysis(p)+(p.review?'<details><summary>核验来源与原始收录记录</summary><div class="r-analysis">'+p.review.sources.map((u,i)=>C.safeUrl(u)?'<p><a href="'+attr(C.safeUrl(u))+'" target="_blank" rel="noopener noreferrer">来源 '+(i+1)+'</a></p>':'').join('')+'<p>'+termText(p.review.origin.note)+'</p></div></details>':'')+'</details>'+
       '<div class="r-actions"><label>阅读状态 <select data-r-status="' + attr(p.id || C.keyOf(p)) + '">' +
       C.PAPER_STATUSES.map(function (v) { return '<option' + (v === (p.status || C.PAPER_STATUSES[0]) ? " selected" : "") +
         ' value="' + v + '">' + v + '</option>'; }).join("") + '</select></label>' +
@@ -223,7 +231,7 @@
       '<details class="r-details"><summary>展开阅读问题、英文摘要与个人笔记</summary>' +
       questions(exp.before, "阅读前思考", "before") +
       (p.originalAbstract ? '<details data-r-abstract="' + attr(p.id) + '"><summary>展开英文原始摘要</summary><div class="r-analysis">' +
-        termText(p.originalAbstract) + '</div></details>' : "") +
+        termText(p.originalAbstract) + '</div></details>' : '<p class="r-muted">英文摘要未转载；请查看论文原文。</p>') +
       questions(exp.after, "阅读后的反思问题", "after") +
       '<label class="r-block">个人笔记（独立私有同步）' +
       '<textarea rows="4" maxlength="20000" data-r-note="' + attr(p.id || C.keyOf(p)) + '">' +
@@ -238,8 +246,8 @@
     return state.papers.filter(function (p) {
       if (p.deletedAt) return false;
       if (ui.status !== "all" && p.status !== ui.status) return false;
-      if (ui.track !== "all" && !(p.evaluations && p.evaluations[ui.track])) return false;
-      if (ui.from && p.firstOnlineDate < ui.from || ui.to && p.firstOnlineDate > ui.to) return false;
+      if (ui.track !== "all" && !(p.evaluations && p.evaluations[ui.track]) && p.review?.track!==ui.track) return false;
+      if ((ui.from||ui.to)&&!p.firstOnlineDate || ui.from && p.firstOnlineDate < ui.from || ui.to && p.firstOnlineDate > ui.to) return false;
       var fields = { venue: String(p.venue || ""), author: [].concat(p.authors || []).join(" "), topic: [].concat(p.keywords || []).join(" ") };
       if (Object.keys(fields).some(key => ui[key] && !fields[key].toLowerCase().includes(ui[key].toLowerCase()))) return false;
       if (ui.query) {
@@ -249,9 +257,9 @@
       }
       return true;
     }).sort(function (a, b) {
-      if (ui.order === "published") return String(b.firstOnlineDate).localeCompare(String(a.firstOnlineDate));
+      if (ui.order === "published") return String(b.firstOnlineDate||"").localeCompare(String(a.firstOnlineDate||""));
       var x = (a.events || []).slice(-1)[0], y = (b.events || []).slice(-1)[0];
-      return String(y && y.date || "").localeCompare(String(x && x.date || ""));
+      return String(y?.date || b.review?.reviewedAt || "").localeCompare(String(x?.date || a.review?.reviewedAt || ""));
     });
   }
   function today() {
@@ -295,11 +303,9 @@
   }
   function libraryLeadCard(c) {
     const parts=String(c.note||"").split("；"),title=parts.shift()||c.doi||c.sourceUrl;
-    const rest=parts.join("；"),url=C.safeUrl(c.sourceUrl);
-    return '<article class="r-paper r-paper-core"><div class="r-paper-header"><div><div class="r-paper-eyebrow"><span class="r-category">补充文献</span><small>收录 '+esc(shortDate(c.addedAt))+'</small></div><h3>'+termText(title)+'</h3></div><span class="r-kind r-evidence-unverified">'+(c.priority==="high"?"优先阅读":"待评估")+'</span></div>'+
-      '<p class="r-meta">'+esc(c.doi||"DOI 待核实")+'</p><section class="r-paper-hook"><h4>科研价值与核验状态</h4><p class="r-reason">'+termText(rest||"待核实研究内容")+'</p></section>'+
-      '<p class="r-muted">收录与正式推荐分开；未经核阅的评分、原始摘要和发表日期不作推断。</p><div class="r-actions">'+
-      (url?'<a href="'+attr(url)+'" target="_blank" rel="noopener noreferrer">查看论文来源</a>':"")+
+    return '<article class="r-paper r-paper-core"><div class="r-paper-header"><div><div class="r-paper-eyebrow"><span class="r-category">待评估线索</span><small>收录 '+esc(shortDate(c.addedAt))+'</small></div><h3>'+termText(title)+'</h3></div><span class="r-kind r-evidence-unverified">待核实</span></div>'+
+      '<p class="r-meta">'+esc(c.doi||"DOI 待核实")+'</p><section class="r-paper-hook"><h4>科研价值与核验状态</h4><p class="r-reason">'+termText(parts.join("；")||"待核实研究内容")+'</p></section><div class="r-actions">'+
+      (C.safeUrl(c.sourceUrl)?'<a href="'+attr(C.safeUrl(c.sourceUrl))+'" target="_blank" rel="noopener noreferrer">查看论文来源</a>':"")+
       '<label>处理状态 <select data-r-candidate="'+attr(c.id)+'">'+C.CANDIDATE_STATUSES.filter(s=>s!=="已推荐").map(s=>'<option'+(s===c.status?' selected':'')+'>'+esc(s)+'</option>').join("")+'</select></label></div></article>';
   }
   function library() {
@@ -321,13 +327,11 @@
       '<button type="submit">筛选</button></form>' +
       '<div class="r-actions">' + actionButton("import", "粘贴并验证 ChatGPT JSON") +
       actionButton("sync-papers", "复制科研归档同步指令") + actionButton("refresh", "检查 GitHub 最新文件") + '</div>' +
-      (leads.length?'<section class="r-intro"><div><h2>补充收录 · '+leads.length+' 篇</h2><p>高相关或有创新启发的文献直接收录于此，不受日常两篇推荐名额限制；未完成核验的项目明确标注。</p></div></section><div class="r-cards">'+leads.map(libraryLeadCard).join('')+'</div>':'') +
-      (papers.length&&leads.length?'<section class="r-intro"><div><h2>已评估文献 · '+papers.length+' 篇</h2></div></section>':'') +
-      '<div class="r-cards">' + (papers.length ? papers.map(function (p) { return paperCard(p); }).join("") :
-      (leads.length?'':'<div class="r-empty">没有符合当前条件的论文。</div>')) + '</div>';
+      '<div class="r-cards">' + (papers.length||leads.length ? papers.map(p=>paperCard(p)).join("")+leads.map(libraryLeadCard).join("") :
+      '<div class="r-empty">没有符合当前条件的论文。</div>') + '</div>';
   }
   function candidates() {
-    var list = state.candidates.filter(function (c) { return c.status !== "已排除" && c.source !== "public-literature"; });
+    var list = state.candidates.filter(function (c) { return c.status !== "已排除" && (c.source !== "public-literature" || state.papers.some(p=>p.id===c.id)); });
     return '<div class="r-intro"><div><h2>候选与待核实</h2><p>手动添加 DOI 或官方文章链接，只保存待核实线索，不自动伪造文献信息。</p></div></div>' +
       '<form id="r-candidate-form" class="r-filter"><input name="identifier" required placeholder="DOI 或官方论文 URL">' +
       '<button type="submit" class="r-primary">添加候选</button></form><div class="r-list">' +

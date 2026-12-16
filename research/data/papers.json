@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "revision": 3,
-  "updatedAt": "2026-12-15T04:43:40.000Z",
+  "revision": 4,
+  "updatedAt": "2026-12-16T05:48:03.035Z",
   "papers": [
     {
       "doi": "10.1002/adma.75697",
@@ -431,110 +431,1074 @@
       "id": "doi:10.1038/s41467-026-78743-y",
       "notes": [],
       "deletedAt": null
-    }
-  ],
-  "candidates": [
+    },
     {
       "id": "url:https://arxiv.org/abs/2612.14733",
       "doi": "",
       "sourceUrl": "https://arxiv.org/abs/2612.14733",
-      "status": "待推荐",
-      "priority": "low",
-      "addedAt": "2026-12-15T04:43:40.000Z",
-      "source": "public-literature",
-      "note": "Editability Map-Guided Morphing for 4D Gaussian Head Avatar Stylization；arXiv 预印本，数字头像几何编辑，非物理4D制造。正式发表与研究匹配度待核实。"
+      "title": "Editability Map-Guided Morphing for 4D Gaussian Head Avatar Stylization",
+      "storyTitle": "让数字头像改变脸型，却不丢掉原来的表情",
+      "firstOnlineDate": "2026-12-09",
+      "authors": [
+        "Changmin Lee",
+        "Hyeonho Na",
+        "Kwan Yun",
+        "Junyong Noh"
+      ],
+      "venue": "arXiv · cs.GR（预印本）",
+      "keywords": [
+        "digital avatars",
+        "Gaussian splatting",
+        "geometry editing",
+        "animation"
+      ],
+      "quality": {
+        "type": "preprint",
+        "verified": false
+      },
+      "evaluations": {
+        "explore": {
+          "level": "fulltext",
+          "scores": {
+            "novelty": 4,
+            "relevance": 2,
+            "evidence": 3.5,
+            "inspiration": 3
+          },
+          "reason": "arXiv HTML方法、实验与结论可核阅；未独立复现，正式发表及会议资格未确认。数字4D不等于4D打印。 来源：https://arxiv.org/html/2612.14733v1；https://arxiv.org/abs/2612.14733；https://scixplorer.org/abs/2026arXiv261214733L/abstract?ads_compat=1&fromADS=true"
+        }
+      },
+      "hook": "这项工作解决数字头像的局部变形与身份保持问题，而非物理4D打印。它值得借鉴的是将可变区域与保护区域分别编码。",
+      "summaryZh": "【研究问题】改变数字人物的风格往往不仅需要换颜色，还要改变脸部轮廓和比例。不同视角独立生成的目标可能互相矛盾，造成动画中的破洞或失真。作者试图让头像大幅改变外形的同时保留原有身份与运动能力。\n\n【具体方法】先生成目标风格的正面图像，再拟合带纹理的三维目标网格；从同一个目标形状获得多个观察方向的参考图像。对构成头像的小型高斯表示分别设置几何、外观和保留权重，使某些区域可以改变形态，另一些区域尽量不变。训练中加入保持动画能力的约束，并在局部细节不足处增加表示单元。方法的关键是将不同类型的编辑要求分开，而不是让同一个目标损失无差别地作用于全部区域。\n\n【关键结果】第5节比较14个源头像、每个8种目标风格及2个变体，共224种组合。36名参与者的盲评中，静态平均评分4.24/5，动画平均4.12/5；对应的可动画对照为2.88与3.66。消融实验支持可编辑性权重和梯度控制共同作用。几何变化距离越大不必然越好，作者也区分变化程度与质量。结果是数字渲染与用户感知指标，不是材料变形或强度指标。\n\n【科研启发】可将这一思想用于几何设计：定义希望变形的区域和必须保持连接的区域，分别控制设计变量并检查约束。可用数字目标曲面生成局部变形要求，但实际打印需要独立验证力学约束和制造误差。对当前物理制造研究的直接相关性较低，适合作为计算设计方法参考。\n\n【局限】仅为arXiv预印本，尚未确认同行评议发表。评价依赖源数据、外部生成模型和所选风格，图像指标不能证明真实物理可制造性。补充材料与代码未复现。",
+      "limitations": "arXiv HTML方法、实验与结论可核阅；未独立复现，正式发表及会议资格未确认。数字4D不等于4D打印。",
+      "readingQuestions": {
+        "before": [
+          "外观改变与几何改变为什么是不同的任务？",
+          "怎样定义必须保持不变的区域？",
+          "数字4D与物理4D打印的区别是什么？"
+        ],
+        "after": [
+          "为何几何变化幅度不是越大越好？",
+          "如何设计保持连接的物理几何约束？",
+          "如何验证数字设计能够真实制造？"
+        ]
+      },
+      "glossary": [
+        {
+          "term": "高斯表示",
+          "english": "Gaussian splatting",
+          "definition": "用许多具有位置、大小、颜色和透明度的三维斑点组合出可渲染的场景。",
+          "aliases": [
+            "Gaussian",
+            "高斯"
+          ]
+        },
+        {
+          "term": "可编辑性图",
+          "english": "Editability map",
+          "definition": "给每个表示单元分配可以改变外观、几何或必须保留的程度。",
+          "aliases": []
+        },
+        {
+          "term": "消融实验",
+          "english": "Ablation study",
+          "definition": "有意去掉模型中的某一组成部分，再比较性能，判断该部分的实际贡献。",
+          "aliases": [
+            "消融"
+          ]
+        }
+      ],
+      "events": [],
+      "notes": [],
+      "deletedAt": null,
+      "review": {
+        "level": "fulltext",
+        "track": "explore",
+        "reviewedAt": "2026-12-16",
+        "scores": {
+          "novelty": 4,
+          "relevance": 2,
+          "evidence": 3.5,
+          "inspiration": 3
+        },
+        "sources": [
+          "https://arxiv.org/html/2612.14733v1",
+          "https://arxiv.org/abs/2612.14733",
+          "https://scixplorer.org/abs/2026arXiv261214733L/abstract?ads_compat=1&fromADS=true"
+        ],
+        "origin": {
+          "id": "url:https://arxiv.org/abs/2612.14733",
+          "doi": "",
+          "sourceUrl": "https://arxiv.org/abs/2612.14733",
+          "status": "待推荐",
+          "priority": "low",
+          "addedAt": "2026-12-15T04:43:40.000Z",
+          "source": "public-literature",
+          "note": "Editability Map-Guided Morphing for 4D Gaussian Head Avatar Stylization；arXiv 预印本，数字头像几何编辑，非物理4D制造。正式发表与研究匹配度待核实。"
+        }
+      }
     },
     {
       "id": "doi:10.1145/3828611.3845644",
       "doi": "10.1145/3828611.3845644",
       "sourceUrl": "https://doi.org/10.1145/3828611.3845644",
-      "status": "优先推荐",
-      "priority": "high",
-      "addedAt": "2026-12-15T04:43:40.000Z",
-      "source": "public-literature",
-      "note": "ShrInkjet: 4D Printing Smooth Surfaces by Inkjet-Controlled Shrinkage–Origami Hybridization；Ko Fujino, Tomohiro Tachi, Takeo Igarashi, Koya Narumi；ACM SCF 2026。热收缩薄膜与UV喷墨、折纸混合制造，直接相关，优先阅读。官方论文清单核实标题与作者；DOI为待核实线索，首次在线日期、全文及会议质量未确认。https://scf.acm.org/2026/papers.html"
+      "title": "ShrInkjet: 4D Printing Smooth Surfaces by Inkjet-Controlled Shrinkage–Origami Hybridization",
+      "storyTitle": "用喷墨控制收缩，让平面材料变成光滑曲面",
+      "firstOnlineDate": null,
+      "authors": [
+        "Ko Fujino",
+        "Tomohiro Tachi",
+        "Takeo Igarashi",
+        "Koya Narumi"
+      ],
+      "venue": "ACM SCF 2026 · Papers",
+      "keywords": [
+        "4D printing",
+        "inkjet",
+        "shrinkage",
+        "origami"
+      ],
+      "quality": {
+        "type": "conference",
+        "verified": false
+      },
+      "evaluations": {},
+      "hook": "题目表明其目标是把喷墨控制的收缩与折纸结合，是本批与4D打印制造最直接相关的研究。",
+      "summaryZh": "【研究问题】从平面材料出发制造光滑三维形态，通常需要在形状精度、材料可变形程度与工艺复杂度之间折中。该研究的标题提出用喷墨控制收缩并结合折纸构造曲面。\n\n【具体方法】官方SCF正式论文清单确认题名及四位作者；当前未取得论文正文，因此喷墨材料、收缩率调节方式、折线设计、热激活条件和计算流程尚不能确认。原候选描述的UV喷墨及热收缩薄膜属于待复核线索，不作为已核验的研究结论。\n\n【关键结果】未取得误差曲线、试样数据或可比较的对照实验，不能给出定量性能提升。\n\n【科研启发】优先检验它如何建立局部工艺输入与最终曲面之间的映射，是否解决折纸近似曲面带来的折痕，以及能否在给定目标曲面时反求制造参数。如果该映射可测量且可反演，就能为其他单材料热变形制造提供不同的实现路线。与机械超材料的差异还需比较变形后是否具备可量化的功能力学表现。\n\n【局限】ACM DOI访问失败；官方清单未提供本次可读取全文。发表日期和会议是否符合现行顶级会议门槛待核实。优先取得完整论文，不给正式综合分。",
+      "limitations": "仅核对官方论文清单与英文索引；原DOI作为待核实标识保留，全文、关键图表和发表日期未确认。",
+      "readingQuestions": {
+        "before": [
+          "局部收缩怎样引起曲率？",
+          "平面片材形成双曲率曲面有什么约束？",
+          "折纸和连续弯曲如何结合？"
+        ],
+        "after": [
+          "全文中的收缩控制变量是什么？",
+          "与直接3D打印及其他4D打印方法比较了什么？",
+          "几何误差和最终力学性能是否独立验证？"
+        ]
+      },
+      "glossary": [
+        {
+          "term": "喷墨",
+          "english": "Inkjet printing",
+          "definition": "通过喷嘴将微小液滴按指定图案沉积在材料表面的制造方法。",
+          "aliases": [
+            "inkjet"
+          ]
+        },
+        {
+          "term": "折纸结构",
+          "english": "Origami structure",
+          "definition": "通过预设折线及折叠关系使平面片材形成三维构造。",
+          "aliases": [
+            "折纸",
+            "origami"
+          ]
+        },
+        {
+          "term": "逆向设计",
+          "english": "Inverse design",
+          "definition": "先给出想要的形状或功能，再寻找能实现目标的制造参数。",
+          "aliases": [
+            "反求",
+            "逆设计"
+          ]
+        }
+      ],
+      "events": [],
+      "notes": [],
+      "deletedAt": null,
+      "review": {
+        "level": "metadata",
+        "track": "core",
+        "reviewedAt": "2026-12-16",
+        "scores": {
+          "novelty": null,
+          "relevance": 5,
+          "evidence": null,
+          "inspiration": 5
+        },
+        "sources": [
+          "https://scf.acm.org/2026/papers.html",
+          "https://exaly.com/article/230921632"
+        ],
+        "origin": {
+          "id": "doi:10.1145/3828611.3845644",
+          "doi": "10.1145/3828611.3845644",
+          "sourceUrl": "https://doi.org/10.1145/3828611.3845644",
+          "status": "优先推荐",
+          "priority": "high",
+          "addedAt": "2026-12-15T04:43:40.000Z",
+          "source": "public-literature",
+          "note": "ShrInkjet: 4D Printing Smooth Surfaces by Inkjet-Controlled Shrinkage–Origami Hybridization；Ko Fujino, Tomohiro Tachi, Takeo Igarashi, Koya Narumi；ACM SCF 2026。热收缩薄膜与UV喷墨、折纸混合制造，直接相关，优先阅读。官方论文清单核实标题与作者；DOI为待核实线索，首次在线日期、全文及会议质量未确认。https://scf.acm.org/2026/papers.html"
+        }
+      }
     },
     {
       "id": "doi:10.1145/3828611.3845654",
       "doi": "10.1145/3828611.3845654",
       "sourceUrl": "https://doi.org/10.1145/3828611.3845654",
-      "status": "待推荐",
-      "priority": "medium",
-      "addedAt": "2026-12-15T04:43:40.000Z",
-      "source": "public-literature",
-      "note": "3D Punch Needle: Combining Punch Needle with Perforated 3D-Printed Shells；Ruri Washiya, Haruki Takahashi, Yuki Igarashi；ACM SCF 2026。刚柔复合制造。官方会议清单核实标题与作者；DOI为待核实线索，首次在线日期、全文和会议资格待核实。https://scf.acm.org/2026/demos.html"
+      "title": "3D Punch Needle: Combining Punch Needle with Perforated 3D-Printed Shells",
+      "storyTitle": "让硬质打印外壳与柔软戳绣成为同一件产品",
+      "firstOnlineDate": null,
+      "authors": [
+        "Ruri Washiya",
+        "Haruki Takahashi",
+        "Yuki Igarashi"
+      ],
+      "venue": "ACM SCF 2026 · Demos（同时见论文清单，出版类型待核实）",
+      "keywords": [
+        "punch needle",
+        "textile fabrication",
+        "3D printed shells"
+      ],
+      "quality": {
+        "type": "conference",
+        "verified": false
+      },
+      "evaluations": {},
+      "hook": "将3D打印带孔外壳与戳绣结合，可启发刚柔复合制造及可更换的柔软接触界面。",
+      "summaryZh": "【研究问题】刚性打印物体便于控制三维轮廓，但直接获得柔软、具有织物触感的表面较困难。将纤维工艺与带孔外壳结合，是一种值得探索的制造方式。\n\n【具体方法】SCF官方展示清单及论文清单确认该工作，题名明确包含戳绣与带孔打印壳体。尚未取得正式正文，不能确认针路、纱线固定原理、孔径选择、材料及制作流程。\n\n【关键结果】目前没有可核实的纱线拉脱力、壳体强度、耐磨性或制作时间数据。不能把展示原型等同于已验证的刚柔复合性能。\n\n【科研启发】可考虑将承载骨架与皮肤接触层分开设计，通过局部孔位与纱线排布改变触感、接触压力及可修复性。例如可比较相同骨架上不同孔密度与织物层的剥离和压缩表现。若柔软层可以独立更换，就有利于可穿戴装置维护。这些为延伸设想，尚不是作者结论。\n\n【局限】DOI入口未能访问；官方清单包含不同展示类别，需核实正式出版类型、正文及同行评议范围。现阶段只对研究方向与潜在迁移价值给初评。",
+      "limitations": "未获得全文或定量实验，出版类型及原DOI需核验。无法判断真正创新程度。",
+      "readingQuestions": {
+        "before": [
+          "硬质外壳与纺织层各承担什么作用？",
+          "孔的排列如何影响连接？",
+          "纺织层能否独立更换？"
+        ],
+        "after": [
+          "全文如何固定纱线？",
+          "有没有量化界面耐久性？",
+          "如何验证复合层的舒适性与机械可靠性？"
+        ]
+      },
+      "glossary": [
+        {
+          "term": "戳绣",
+          "english": "Punch needle embroidery",
+          "definition": "用特殊空心针将连续纱线推入基材形成线圈，得到有绒感的表面。",
+          "aliases": [
+            "戳绣",
+            "punch needle"
+          ]
+        },
+        {
+          "term": "刚柔复合",
+          "english": "Rigid–soft hybrid",
+          "definition": "将较硬承载部分与较软接触或功能部分组合，分别发挥支撑和柔顺作用。",
+          "aliases": [
+            "刚柔复合制造"
+          ]
+        }
+      ],
+      "events": [],
+      "notes": [],
+      "deletedAt": null,
+      "review": {
+        "level": "metadata",
+        "track": "explore",
+        "reviewedAt": "2026-12-16",
+        "scores": {
+          "novelty": null,
+          "relevance": 3.5,
+          "evidence": null,
+          "inspiration": 4
+        },
+        "sources": [
+          "https://scf.acm.org/2026/demos.html",
+          "https://scf.acm.org/2026/papers.html",
+          "https://www.scilit.com/organizations/019e625c40097354b6ba4eeabdc8cc12"
+        ],
+        "origin": {
+          "id": "doi:10.1145/3828611.3845654",
+          "doi": "10.1145/3828611.3845654",
+          "sourceUrl": "https://doi.org/10.1145/3828611.3845654",
+          "status": "待推荐",
+          "priority": "medium",
+          "addedAt": "2026-12-15T04:43:40.000Z",
+          "source": "public-literature",
+          "note": "3D Punch Needle: Combining Punch Needle with Perforated 3D-Printed Shells；Ruri Washiya, Haruki Takahashi, Yuki Igarashi；ACM SCF 2026。刚柔复合制造。官方会议清单核实标题与作者；DOI为待核实线索，首次在线日期、全文和会议资格待核实。https://scf.acm.org/2026/demos.html"
+        }
+      }
     },
     {
       "id": "doi:10.1002/aisy.70667",
       "doi": "10.1002/aisy.70667",
       "sourceUrl": "https://doi.org/10.1002/aisy.70667",
-      "status": "优先推荐",
-      "priority": "high",
-      "addedAt": "2026-12-15T04:43:40.000Z",
-      "source": "public-literature",
-      "note": "Remote Haptic Localization Through Wrist-Based Actuation: Experimental Characterization and Biomechanical Modeling；Alix S. Macklin 等；Advanced Intelligent Systems。腕部振动产生手部远程触觉，具有可穿戴与力学启发。Wiley Early View与独立报道核对；DOI、首次在线日、全文和质量门槛待核实。https://advanced.onlinelibrary.wiley.com/toc/26404567/0/0"
+      "title": "Remote Haptic Localization Through Wrist-Based Actuation: Experimental Characterization and Biomechanical Modeling",
+      "storyTitle": "不在手指安装马达，也能让手指产生触觉",
+      "firstOnlineDate": "2026-12-01",
+      "authors": [
+        "Alix S. Macklin",
+        "Pei Liu",
+        "Chase Tymms",
+        "Evan Pezent",
+        "Stryker Buffington",
+        "Craig Sanders",
+        "Michael Shvartsman",
+        "Ritika Raj Menghani",
+        "Dongsuk D. Shin",
+        "Chiara Daraio",
+        "Jonathan Browder",
+        "Raudel Avila",
+        "Marcia K. O’Malley",
+        "Jess Hartcher-O’Brien"
+      ],
+      "venue": "Advanced Intelligent Systems",
+      "keywords": [
+        "remote haptics",
+        "vibration",
+        "biomechanics",
+        "Gaussian process"
+      ],
+      "quality": {
+        "type": "journal",
+        "verified": true,
+        "casZone": null,
+        "jif": 6.7,
+        "dataYear": 2025,
+        "source": "https://advanced.onlinelibrary.wiley.com/journal/26404567",
+        "verifiedAt": "2026-12-16"
+      },
+      "evaluations": {},
+      "hook": "利用手腕与手部组织本身传递振动，为不遮挡手掌与手指的可穿戴触觉设计提供新途径。",
+      "summaryZh": "【研究问题】在手指或手掌安装触觉执行器会占用真实接触面，限制自然抓握。作者研究能否在手腕输入振动，却让使用者在远离腕部的位置感觉到触碰。\n\n【具体方法】依据出版社摘要及Rice大学研究报道，研究通过改变腕部振动频率、强度与方向，并让参与者报告触觉位置来建立个体化概率模型。摘要描述了三维有限元模拟，用于解释振动通过手腕和手部组织的传播。概率模型主要预测是否出现可定位感觉，并不意味着能够指定任意精确的空间位置。\n\n【关键结果】大学报道指出12人参与初次实验，9人返回复测。较常出现可定位感觉的频率为150至300 Hz，感觉大多在掌部；模拟在约200 Hz显示较有效的传播。部分感觉延伸至手指，但再次产生感觉并不等于每次都能准确复现同一位置。上述数值来自大学报道，未直接核查全文统计表。\n\n【科研启发】可穿戴触觉研究不必只调整驱动器位置，还可将材料、身体与装置看作共同传递力的系统。一个可检验方案是让相同执行器连接不同刚度或几何的柔性支架，对比振动传递和受试者感知位置。在人体研究中还应测试活动范围、舒适性与个体差异。\n\n【局限】未能进入Wiley正文，样本筛选、刺激幅度、统计模型准确率与重复测量方法未复核。期刊2025 JIF 6.7，虽为JCR Q1但不等于中科院1/2区；暂无可靠证据证明达到正式推荐门槛。该文适合优先精读，但证据质量及综合分保留N/A。",
+      "limitations": "Wiley摘要及Rice官方报道可核对，完整正文访问失败；JIF经Wiley及OOIR核实，CAS区位尚未权威确认。不能声称精确指尖定位。",
+      "readingQuestions": {
+        "before": [
+          "手腕振动为何可能在手指被感知？",
+          "能感觉到与能精确定位有什么区别？",
+          "个体化模型需要测量什么？"
+        ],
+        "after": [
+          "复测是否证明坐标级重复性？",
+          "怎样验证人体组织传播与感知位置的关系？",
+          "如何将装置几何作为振动传递变量？"
+        ]
+      },
+      "glossary": [
+        {
+          "term": "触觉反馈",
+          "english": "Haptic feedback",
+          "definition": "通过振动、力、压力等刺激，让人感觉到数字或真实物体的触感。",
+          "aliases": [
+            "触觉",
+            "haptic",
+            "haptics"
+          ]
+        },
+        {
+          "term": "高斯过程分类",
+          "english": "Gaussian process classification",
+          "definition": "利用已观察样本估计某种结果发生的概率，并描述预测的不确定性。",
+          "aliases": [
+            "Gaussian process"
+          ]
+        },
+        {
+          "term": "生物力学",
+          "english": "Biomechanics",
+          "definition": "运用力学研究身体组织及其运动、受力与变形。",
+          "aliases": [
+            "biomechanical",
+            "biomechanics"
+          ]
+        },
+        {
+          "term": "频率",
+          "english": "Frequency",
+          "definition": "每秒重复发生的次数，振动频率的单位是Hz。",
+          "aliases": [
+            "Hz",
+            "hertz"
+          ]
+        }
+      ],
+      "events": [],
+      "notes": [],
+      "deletedAt": null,
+      "review": {
+        "level": "abstract",
+        "track": "explore",
+        "reviewedAt": "2026-12-16",
+        "scores": {
+          "novelty": 4.5,
+          "relevance": 4.5,
+          "evidence": null,
+          "inspiration": 5
+        },
+        "sources": [
+          "https://advanced.onlinelibrary.wiley.com/toc/26404567/0/0",
+          "https://news.rice.edu/news/2026/feeling-virtual-world-just-flick-wrist",
+          "https://www.deepdyve.com/browse/journals/2640-4567?rows=10&start=0",
+          "https://ooir.org/j.php?j=2640-4567"
+        ],
+        "origin": {
+          "id": "doi:10.1002/aisy.70667",
+          "doi": "10.1002/aisy.70667",
+          "sourceUrl": "https://doi.org/10.1002/aisy.70667",
+          "status": "优先推荐",
+          "priority": "high",
+          "addedAt": "2026-12-15T04:43:40.000Z",
+          "source": "public-literature",
+          "note": "Remote Haptic Localization Through Wrist-Based Actuation: Experimental Characterization and Biomechanical Modeling；Alix S. Macklin 等；Advanced Intelligent Systems。腕部振动产生手部远程触觉，具有可穿戴与力学启发。Wiley Early View与独立报道核对；DOI、首次在线日、全文和质量门槛待核实。https://advanced.onlinelibrary.wiley.com/toc/26404567/0/0"
+        }
+      }
     },
     {
       "id": "doi:10.3390/a19121069",
       "doi": "10.3390/a19121069",
       "sourceUrl": "https://doi.org/10.3390/a19121069",
-      "status": "待推荐",
-      "priority": "medium",
-      "addedAt": "2026-12-15T04:43:40.000Z",
-      "source": "public-literature",
-      "note": "An Algorithm for Automated Design of 3D Printed Assistive Devices for People with Specific Needs；Ivan Chavdarov 等；Algorithms，2026-12-03版本记录。个性化辅助器具CAD自动化；质量门槛待核实。https://www.mdpi.com/1999-4893/19/12/1069"
+      "title": "An Algorithm for Automated Design of 3D Printed Assistive Devices for People with Specific Needs",
+      "storyTitle": "让康复治疗师不必每次都找CAD工程师修改辅助器具",
+      "firstOnlineDate": "2026-12-03",
+      "authors": [
+        "Ivan Chavdarov",
+        "Vivian Stefanova",
+        "Yana Kamesheva",
+        "Snezhana Kostova",
+        "Bozhidar Naydenov"
+      ],
+      "venue": "Algorithms",
+      "keywords": [
+        "assistive devices",
+        "automated design",
+        "CAD",
+        "FFF"
+      ],
+      "quality": {
+        "type": "journal",
+        "verified": true,
+        "casZone": null,
+        "jif": 2.6,
+        "dataYear": 2025,
+        "source": "https://www.mdpi.com/news/17433",
+        "verifiedAt": "2026-12-16"
+      },
+      "evaluations": {
+        "explore": {
+          "level": "fulltext",
+          "scores": {
+            "novelty": 3,
+            "relevance": 4,
+            "evidence": 2.5,
+            "inspiration": 4
+          },
+          "reason": "出版社HTML正文方法、案例及结论已核阅；未复现软件、补充视频或检查长期临床效果。JIF 2.6已交叉核对；CAS区位未核实。 来源：https://www.mdpi.com/1999-4893/19/12/1069；https://www.mdpi.com/1999-4893/19/12/1069/notes；https://www.iit.comillas.edu/publicacion/info_revista/en/791/Algorithms"
+        }
+      },
+      "hook": "将个体化辅助器具设计拆成可编辑参数和固定制造约束，让用户及治疗师参与反复调整。",
+      "summaryZh": "【研究问题】普通辅助器具不能适应每个人的手部尺寸和运动能力，反复请专业设计师修改模型又费时。论文尝试将常见器具的设计逻辑变成自动化软件，让使用者和康复专业人员参与调整。\n\n【具体方法】作者在AutoCAD中使用Visual LISP实现两套程序，分别生成杯托和辅助握笔器。算法区分适合个人身体的参数与适合所用工具的参数，先检查尺寸、连接与制造约束，再自动生成实体和STL文件，使用FFF打印。程序还可保存个人设计参数，便于下一次修改。这一流程的价值在于把重复操作变为可迭代的设计规则，而不是发明新型打印材料。\n\n【关键结果】正文明确给出两种应用案例和3名初步试用者，年龄分别为3、7、13岁。治疗师的定性反馈认为器具可帮助使用者完成活动。作者也指出表面纹理及手指凹槽尚未接受正式研究，个体参数需要多次调整。不能把这些案例当作临床疗效已得到统计证明，也未能确认系统性的设计时间对照数据。\n\n【科研启发】针对人体适配制造，可把几何适配与目标功能分开：首先根据身体与接触物尺寸生成模型，再根据压强、活动范围或支撑需求调整结构。界面只暴露必要参数，并给出错误边界；随后让治疗师和用户共同迭代。若做实验，应对比传统人工建模与新流程的时间、错误率、几何误差、舒适性及功能任务完成情况。\n\n【局限】该研究属于工程案例，样本很小，缺乏充分控制、长期验证与量化临床结局。2025 JIF为2.6，JCR Q2不等于中科院2区；现行正式推荐资格未确认。适合作为辅助设计工作流参考，不宜作为高水平力学或康复疗效证据。",
+      "limitations": "出版社HTML正文方法、案例及结论已核阅；未复现软件、补充视频或检查长期临床效果。JIF 2.6已交叉核对；CAS区位未核实。",
+      "readingQuestions": {
+        "before": [
+          "个体参数和工具参数为何要分开？",
+          "如何限定安全可制造的尺寸范围？",
+          "为什么案例展示不等于临床疗效？"
+        ],
+        "after": [
+          "哪些参数应该交给治疗师调整？",
+          "如何衡量自动化对设计时间的实际改善？",
+          "怎样设计更可靠的使用者对照研究？"
+        ]
+      },
+      "glossary": [
+        {
+          "term": "参数化设计",
+          "english": "Parametric design",
+          "definition": "用可调整数值及几何关系定义模型，改变输入就能自动更新形状。",
+          "aliases": [
+            "参数化",
+            "parametric"
+          ]
+        },
+        {
+          "term": "CAD",
+          "english": "Computer-aided design",
+          "definition": "用计算机建立、修改和检查产品几何模型的技术。",
+          "aliases": [
+            "AutoCAD"
+          ]
+        },
+        {
+          "term": "STL",
+          "english": "STL mesh format",
+          "definition": "一种用三角面表示物体表面的常见3D打印模型文件格式。",
+          "aliases": []
+        },
+        {
+          "term": "辅助器具",
+          "english": "Assistive device",
+          "definition": "帮助存在功能障碍或特殊需求的人完成日常活动的产品。",
+          "aliases": [
+            "辅助握笔器",
+            "assistive devices"
+          ]
+        }
+      ],
+      "events": [],
+      "notes": [],
+      "deletedAt": null,
+      "review": {
+        "level": "fulltext",
+        "track": "explore",
+        "reviewedAt": "2026-12-16",
+        "scores": {
+          "novelty": 3,
+          "relevance": 4,
+          "evidence": 2.5,
+          "inspiration": 4
+        },
+        "sources": [
+          "https://www.mdpi.com/1999-4893/19/12/1069",
+          "https://www.mdpi.com/1999-4893/19/12/1069/notes",
+          "https://www.iit.comillas.edu/publicacion/info_revista/en/791/Algorithms"
+        ],
+        "origin": {
+          "id": "doi:10.3390/a19121069",
+          "doi": "10.3390/a19121069",
+          "sourceUrl": "https://doi.org/10.3390/a19121069",
+          "status": "待推荐",
+          "priority": "medium",
+          "addedAt": "2026-12-15T04:43:40.000Z",
+          "source": "public-literature",
+          "note": "An Algorithm for Automated Design of 3D Printed Assistive Devices for People with Specific Needs；Ivan Chavdarov 等；Algorithms，2026-12-03版本记录。个性化辅助器具CAD自动化；质量门槛待核实。https://www.mdpi.com/1999-4893/19/12/1069"
+        }
+      }
     },
     {
       "id": "doi:10.1145/3828643.3858918",
       "doi": "10.1145/3828643.3858918",
       "sourceUrl": "https://doi.org/10.1145/3828643.3858918",
-      "status": "优先推荐",
-      "priority": "high",
-      "addedAt": "2026-12-15T04:43:40.000Z",
-      "source": "public-literature",
-      "note": "SonoFold: Computational Design and Fabrication of Deployable Origami Products with Acoustic Tunability；Naoki Kobayashi 等；SCF 2026 Adjunct海报。声学可调折纸与形态功能编程，优先评估创新性。官方海报与WISS程序确认研究；DOI为待核实线索，在线日期和证据待核实。https://scf.acm.org/2026/posters.html"
+      "title": "SonoFold: Computational Design and Fabrication of Deployable Origami Products with Acoustic Tunability",
+      "storyTitle": "折纸不只决定形状，还能决定哪段声音被削弱",
+      "firstOnlineDate": null,
+      "authors": [
+        "Naoki Kobayashi",
+        "Koichi Yoshino",
+        "Tatsuki Ishibashi",
+        "Masayuki Yamada",
+        "Ko Fujino",
+        "Riko Naito",
+        "Sachiko Ishida",
+        "Kohei Yatabe",
+        "Koya Narumi"
+      ],
+      "venue": "SCF 2026 Adjunct · Poster；另有 WISS 2026 日文论文",
+      "keywords": [
+        "Miura-ori",
+        "acoustic design",
+        "deployable structures",
+        "inverse design"
+      ],
+      "quality": {
+        "type": "conference",
+        "verified": false
+      },
+      "evaluations": {},
+      "hook": "同一组折纸几何参数同时承担目标曲面拟合与声学功能设计，是多尺度几何编程的重要对照研究。",
+      "summaryZh": "【研究问题】吸声材料通常具有固定形状和频率特性，很难同时适应曲面、收纳要求和指定频段。SonoFold尝试把折纸的形状变化和声学性能联合设计。\n\n【具体方法】核阅到同一团队的WISS 2026日文论文及公开审稿意见。作者使用广义米浦折纸，通过测量不同几何参数的声学响应建立预测式，依据目标频率寻找初始参数，再将图案映射到目标曲面，展示几何误差与预测频率供设计者权衡；最后输出可激光切割的平面图案。公开评审提及64种参数组合的测量。其设计逻辑是先测结构参数与功能的关系，再做逆向设计，而非仅根据外观生成折纸。\n\n【关键结果】WISS正文第6节给出窗帘、隔板、灯罩三个原型。隔板预测1054 Hz，约1030 Hz处观察到透射声降低；灯罩预测1809 Hz，报告1.7至1.9 kHz的正声压差区间。但窗帘预测370 Hz，实际该附近未见明显改善，较高频段才出现差异。每种条件在普通实验室只测一次；声压变化可能混入反射、定在波和散射，不能直接解释为吸声系数。\n\n【科研启发】对功能性可变形网格，最值得借鉴的是把目标几何和目标力学性能一起作为输入，并显示两者的设计冲突。可用独立试样标定几何变量与刚度、压缩行程等指标，再对未参与标定的目标结构进行盲预测。窗帘失败案例尤其说明最终实际形状应被测量，不能只把设计角度代入性能模型。\n\n【局限】SCF海报正文未取得；上述是同题相关WISS版本，不能自动认为两个版本内容一致。回归式外推、不同材料厚度、入射角和真实环境下的重复性均有限。相关版本给出较高研究启发，但不标为SCF全文正式评分或顶会资格通过。",
+      "limitations": "已核阅WISS日文8页论文的方法、图表截图、应用结果及公开审稿意见；SCF原文链接无法读取，两版本关系待确认。研究启发评分为相关版本初评。",
+      "readingQuestions": {
+        "before": [
+          "为什么折纸几何会影响声学特性？",
+          "目标曲面和目标频率可能为何冲突？",
+          "吸声和隔声有什么区别？"
+        ],
+        "after": [
+          "为什么窗帘的实际频率偏离预测？",
+          "如何排除普通实验室反射对测量的干扰？",
+          "怎样把这种逆设计流程迁移到机械超材料？"
+        ]
+      },
+      "glossary": [
+        {
+          "term": "米浦折纸",
+          "english": "Miura-ori",
+          "definition": "以相互连接的平行四边形折面组成的折纸结构，可通过协调折叠在平面与展开形态间转换。",
+          "aliases": [
+            "Miura-ori",
+            "米浦折"
+          ]
+        },
+        {
+          "term": "吸声系数",
+          "english": "Sound absorption coefficient",
+          "definition": "入射声能中被材料吸收的比例，须在明确测试条件下测量。",
+          "aliases": [
+            "吸音率"
+          ]
+        },
+        {
+          "term": "声压",
+          "english": "Sound pressure",
+          "definition": "声波使空气压力相对环境压力产生的波动，声压级通常以dB表示。",
+          "aliases": [
+            "声压级",
+            "声压差"
+          ]
+        },
+        {
+          "term": "定在波",
+          "english": "Standing wave",
+          "definition": "相向传播的声波叠加后形成固定的强弱分布，使不同测量位置的结果不同。",
+          "aliases": [
+            "驻波"
+          ]
+        },
+        {
+          "term": "回归式",
+          "english": "Regression model",
+          "definition": "根据实验数据拟合输入参数与输出结果的关系。",
+          "aliases": [
+            "回归",
+            "预测式"
+          ]
+        }
+      ],
+      "events": [],
+      "notes": [],
+      "deletedAt": null,
+      "review": {
+        "level": "related-fulltext",
+        "track": "core",
+        "reviewedAt": "2026-12-16",
+        "scores": {
+          "novelty": 4.5,
+          "relevance": 4.5,
+          "evidence": 3,
+          "inspiration": 5
+        },
+        "sources": [
+          "https://scf.acm.org/2026/posters.html",
+          "https://www.wiss.org/WISS2026Proceedings/data/paper/017.pdf",
+          "https://www.wiss.org/WISS2026Proceedings/data/paper/017.html"
+        ],
+        "origin": {
+          "id": "doi:10.1145/3828643.3858918",
+          "doi": "10.1145/3828643.3858918",
+          "sourceUrl": "https://doi.org/10.1145/3828643.3858918",
+          "status": "优先推荐",
+          "priority": "high",
+          "addedAt": "2026-12-15T04:43:40.000Z",
+          "source": "public-literature",
+          "note": "SonoFold: Computational Design and Fabrication of Deployable Origami Products with Acoustic Tunability；Naoki Kobayashi 等；SCF 2026 Adjunct海报。声学可调折纸与形态功能编程，优先评估创新性。官方海报与WISS程序确认研究；DOI为待核实线索，在线日期和证据待核实。https://scf.acm.org/2026/posters.html"
+        }
+      }
     },
     {
       "id": "doi:10.1145/3828643.3858293",
       "doi": "10.1145/3828643.3858293",
       "sourceUrl": "https://doi.org/10.1145/3828643.3858293",
-      "status": "待推荐",
-      "priority": "low",
-      "addedAt": "2026-12-15T04:43:40.000Z",
-      "source": "public-literature",
-      "note": "Working in Total Darkness: Parametric Design and 3D Printing of Tools for the Safelight-Free Wet-Plate Darkroom；Chinatsu Ozawa, Yoichi Ochiai；SCF 2026。实验室主页确认研究；DOI为待核实线索，正式在线日期与会议资格未确认。https://digitalnature.slis.tsukuba.ac.jp/2026/11/working-in-total-darkness/"
+      "title": "Working in Total Darkness: Parametric Design and 3D Printing of Tools for the Safelight-Free Wet-Plate Darkroom",
+      "storyTitle": "在完全看不见的工作环境里，用触觉识别工具",
+      "firstOnlineDate": null,
+      "authors": [
+        "Chinatsu Ozawa",
+        "Yoichi Ochiai"
+      ],
+      "venue": "ACM SCF 2026 Adjunct · Poster",
+      "keywords": [
+        "tactile coding",
+        "parametric design",
+        "physical tools"
+      ],
+      "quality": {
+        "type": "conference",
+        "verified": false
+      },
+      "evaluations": {},
+      "hook": "把工作环境、物品尺寸与操作流程转化为可制造的参数，利用物理形状直接传递信息。",
+      "summaryZh": "【研究问题】湿板摄影的暗室有时不能使用安全灯，操作者需要在黑暗中区分盛放不同液体的容器。作者关注怎样通过触觉和合理布局降低操作混淆。\n\n【具体方法】作者实验室的公开简介说明，系统以玻璃板尺寸、工作面尺寸和液体用量为输入，输出可触摸识别的编码、适配多种板尺寸的托盘组合及工作面布局，并用3D打印制作实物。研究由第一作者的真实暗室实践出发。\n\n【关键结果】官方简介确认完成制作与部署，但未提供错误率下降、操作时间、节省液体的实际数值或独立用户试验。因此只能确认设计概念与应用展示，不能断言安全效果已量化验证。\n\n【科研启发】可将这种信息物理化方式推广到低视觉依赖的辅助设计：通过不同形状、纹理或布局，让操作对象本身告知使用者下一步做什么。评估应设置视觉受限条件下的辨识任务，对比普通容器、单一标记和完整编码系统，并记录错误类型。设计目标应包括戴手套时的可辨识性、清洁和耐久性。\n\n【局限】原文DOI链接由SCF官方清单确认，但正文无法读取；实验室介绍日期不能当作论文首次在线发表日期。单一使用环境的设计价值不等于普适的安全性结论。",
+      "limitations": "作者实验室简介、官方海报清单及J-GLOBAL作者记录可核对；正文与正式发表日期待核实。无正式综合分。",
+      "readingQuestions": {
+        "before": [
+          "哪些信息可以由触觉传达？",
+          "戴手套怎样改变识别能力？",
+          "为什么布局也是设计变量？"
+        ],
+        "after": [
+          "是否有实际误操作对照数据？",
+          "怎样测试新用户而不仅是作者自己？",
+          "如何迁移到辅助照护环境？"
+        ]
+      },
+      "glossary": [
+        {
+          "term": "触觉编码",
+          "english": "Tactile coding",
+          "definition": "利用可摸到的形状、纹理或排列差异传递物品类别、顺序等信息。",
+          "aliases": [
+            "触觉识别"
+          ]
+        },
+        {
+          "term": "信息物理化",
+          "english": "Physicalization",
+          "definition": "将信息通过物体的形状、布局或物理属性呈现，使人能直接感知。",
+          "aliases": []
+        }
+      ],
+      "events": [],
+      "notes": [],
+      "deletedAt": null,
+      "review": {
+        "level": "abstract",
+        "track": "explore",
+        "reviewedAt": "2026-12-16",
+        "scores": {
+          "novelty": 3.5,
+          "relevance": 3,
+          "evidence": null,
+          "inspiration": 3.5
+        },
+        "sources": [
+          "https://digitalnature.slis.tsukuba.ac.jp/2026/11/working-in-total-darkness/",
+          "https://scf.acm.org/2026/posters.html",
+          "https://jglobal.jst.go.jp/en/detail?JGLOBAL_ID=202501013695630830"
+        ],
+        "origin": {
+          "id": "doi:10.1145/3828643.3858293",
+          "doi": "10.1145/3828643.3858293",
+          "sourceUrl": "https://doi.org/10.1145/3828643.3858293",
+          "status": "待推荐",
+          "priority": "low",
+          "addedAt": "2026-12-15T04:43:40.000Z",
+          "source": "public-literature",
+          "note": "Working in Total Darkness: Parametric Design and 3D Printing of Tools for the Safelight-Free Wet-Plate Darkroom；Chinatsu Ozawa, Yoichi Ochiai；SCF 2026。实验室主页确认研究；DOI为待核实线索，正式在线日期与会议资格未确认。https://digitalnature.slis.tsukuba.ac.jp/2026/11/working-in-total-darkness/"
+        }
+      }
     },
     {
       "id": "doi:10.1145/3829251.3839413",
       "doi": "10.1145/3829251.3839413",
       "sourceUrl": "https://doi.org/10.1145/3829251.3839413",
-      "status": "待推荐",
-      "priority": "medium",
-      "addedAt": "2026-12-15T04:43:40.000Z",
-      "source": "public-literature",
-      "note": "EV-Koto: A Wearable Electro-Vibrotactile Display for Virtual Koto Performance；Yuqi Tan, Izumi Mizoguchi, Hiroyuki Kajimoto；SIGGRAPH Asia 2026 Emerging Technologies。电刺激与振动结合的可穿戴交互；展示类别不等同顶会技术论文，DOI为待核实线索。https://sa2026.conference-schedule.org/presentation/?id=emt_127&sess=sess275"
+      "title": "EV-Koto: A Wearable Electro-Vibrotactile Display for Virtual Koto Performance",
+      "storyTitle": "虚拟琴弦不需要真实琴弦，也能让手感觉到拨弦",
+      "firstOnlineDate": null,
+      "authors": [
+        "Yuqi Tan",
+        "Izumi Mizoguchi",
+        "Hiroyuki Kajimoto"
+      ],
+      "venue": "SIGGRAPH Asia 2026 · Emerging Technologies",
+      "keywords": [
+        "electrotactile",
+        "vibrotactile",
+        "wearable haptics",
+        "VR"
+      ],
+      "quality": {
+        "type": "conference",
+        "verified": false
+      },
+      "evaluations": {},
+      "hook": "分别利用电刺激和振动提供不同触感，保留手部运动空间，体现多种刺激通道协同的设计思路。",
+      "summaryZh": "【研究问题】虚拟乐器的画面与声音容易模拟，但没有真实琴弦时，演奏者缺少接触、压力与拨弦反馈。戴着复杂机械手套也可能妨碍运动。\n\n【具体方法】SIGGRAPH Asia官方Emerging Technologies介绍确认，该系统结合电触觉、振动、视觉与听觉反馈。电刺激用于提供弦边缘相关感觉，振动执行器提供压力及拨弦提示，目标是不限制手部活动。具体硬件布置、控制参数和触觉匹配方法仍需全文核对。\n\n【关键结果】官方展示说明未提供参与者人数、辨识准确率、真实琴弦对照或演奏表现的量化结果。展示中的真实感主张不等于经过统计检验的性能证据。\n\n【科研启发】该工作提示可以把复杂触觉拆成不同子感受，再选择最适合产生它们的物理刺激方式。对于可穿戴交互，建议先明确任务需要哪些反馈，例如边缘、接触时刻与持续压力，再检验不同通道分别与组合条件的贡献。若用于人体装置，还需研究安全限制、舒适性与不同个体的知觉差异。\n\n【局限】属于Emerging Technologies展示，不应按SIGGRAPH Asia技术论文顶级会议资格自动认定。正式文章、DOI及发表日期待核验。",
+      "limitations": "官方会议描述和作者页面可查，未取得全文或受试者数据；DOI及发表日未确认。综合与证据分N/A。",
+      "readingQuestions": {
+        "before": [
+          "电触觉和机械振动分别适合模拟什么？",
+          "怎样区分真实接触与数字提示？",
+          "为什么保留手部运动空间重要？"
+        ],
+        "after": [
+          "各刺激通道是否做了独立对照？",
+          "能否提高演奏准确率而不只是主观真实感？",
+          "如何评估人体安全与舒适性？"
+        ]
+      },
+      "glossary": [
+        {
+          "term": "电触觉",
+          "english": "Electrotactile stimulation",
+          "definition": "利用受控的皮肤电刺激产生触觉感受，与机械振动的刺激机制不同。",
+          "aliases": [
+            "电刺激",
+            "electrotactile"
+          ]
+        },
+        {
+          "term": "振动触觉",
+          "english": "Vibrotactile feedback",
+          "definition": "用小幅机械振动产生触摸、碰撞或纹理等感受。",
+          "aliases": [
+            "振动执行器",
+            "vibrotactile"
+          ]
+        },
+        {
+          "term": "虚拟现实",
+          "english": "Virtual reality",
+          "definition": "通过显示与追踪设备构造沉浸式数字环境。",
+          "aliases": [
+            "VR"
+          ]
+        }
+      ],
+      "events": [],
+      "notes": [],
+      "deletedAt": null,
+      "review": {
+        "level": "abstract",
+        "track": "explore",
+        "reviewedAt": "2026-12-16",
+        "scores": {
+          "novelty": 3.5,
+          "relevance": 3,
+          "evidence": null,
+          "inspiration": 4
+        },
+        "sources": [
+          "https://sa2026.conference-schedule.org/presentation/?id=emt_127&sess=sess275",
+          "https://sa2026.conference-schedule.org/presenter/?uid=303024"
+        ],
+        "origin": {
+          "id": "doi:10.1145/3829251.3839413",
+          "doi": "10.1145/3829251.3839413",
+          "sourceUrl": "https://doi.org/10.1145/3829251.3839413",
+          "status": "待推荐",
+          "priority": "medium",
+          "addedAt": "2026-12-15T04:43:40.000Z",
+          "source": "public-literature",
+          "note": "EV-Koto: A Wearable Electro-Vibrotactile Display for Virtual Koto Performance；Yuqi Tan, Izumi Mizoguchi, Hiroyuki Kajimoto；SIGGRAPH Asia 2026 Emerging Technologies。电刺激与振动结合的可穿戴交互；展示类别不等同顶会技术论文，DOI为待核实线索。https://sa2026.conference-schedule.org/presentation/?id=emt_127&sess=sess275"
+        }
+      }
     },
     {
       "id": "doi:10.1145/3829251.3839422",
       "doi": "10.1145/3829251.3839422",
       "sourceUrl": "https://doi.org/10.1145/3829251.3839422",
-      "status": "优先推荐",
-      "priority": "high",
-      "addedAt": "2026-12-15T04:43:40.000Z",
-      "source": "public-literature",
-      "note": "PneuStep: A Soft Pneumatic-based Foot Haptic Device for Walking Experience on Different Terrains in VR；Huzhaorui Kang 等；SIGGRAPH Asia 2026 Emerging Technologies。足弓连续力和振动反馈，与可穿戴足部结构相关；官方会议与作者主页核实研究，DOI和首次在线日期待核实。https://sa2026.conference-schedule.org/presentation/?id=emt_147&sess=sess275"
+      "title": "PneuStep: A Soft Pneumatic-based Foot Haptic Device for Walking Experience on Different Terrains in VR",
+      "storyTitle": "在虚拟地面上行走，让足弓感受到不同地形",
+      "firstOnlineDate": null,
+      "authors": [
+        "Huzhaorui Kang",
+        "Zhuolun Li",
+        "Tingxiao Wu",
+        "Yuheng Tao",
+        "Quanhao Gan",
+        "Tao Lin",
+        "Kongpyung (Justin) Moon",
+        "Shaoyu Cai"
+      ],
+      "venue": "SIGGRAPH Asia 2026 · Emerging Technologies",
+      "keywords": [
+        "pneumatic haptics",
+        "foot arch",
+        "wearable",
+        "VR"
+      ],
+      "quality": {
+        "type": "conference",
+        "verified": false
+      },
+      "evaluations": {},
+      "hook": "柔软气动部件结合持续力和振动作用于足弓，对足部适配、可穿戴结构与触觉交互有直接启发。",
+      "summaryZh": "【研究问题】虚拟环境中的视觉地形可能与现实平坦地面不一致，而足部的持续支撑及接触变化会影响步行体验。PneuStep尝试在足弓区域提供可变的机械刺激。\n\n【具体方法】官方会议描述指出，该装置使用柔性气动系统，为足弓提供持续静态力及振动，以模拟不同地形上的行走感觉。作者主页与OpenAlex记录交叉确认题名、作者和展示类别。实际气囊结构、力的控制范围、传感方式与控制延时仍需原文。\n\n【关键结果】目前官方描述未给出持续力、振幅、工作压力、响应延迟或地形辨识率等数据，因此不能判断是否显著改善真实感，也不能将足弓刺激解释为已经改善足部支撑或步态健康。\n\n【科研启发】足部穿戴产品可以将静态适配与动态刺激分开，先由被动几何贴合足弓，再使用主动组件改变局部压力和振动。建议比较不同几何支架对压力分布的影响，设置无刺激、仅持续力、仅振动和组合刺激的对照，记录舒适度、地形辨识准确率及步态变化。力学试验和用户体验试验应分别设计。\n\n【局限】目前只取得Emerging Technologies展示描述，正式DOI访问失败，首次发表日期、参与者及实验对照未确认。不能按顶级会议技术论文或已验证康复装置归档。",
+      "limitations": "官方会议与作者主页、OpenAlex可交叉核对；原文与量化实验未取得。证据及综合分N/A。",
+      "readingQuestions": {
+        "before": [
+          "足弓的持续力与振动有什么不同？",
+          "如何区分地形感知与足底支撑？",
+          "柔性结构怎样影响接触压力？"
+        ],
+        "after": [
+          "正文是否报告地形辨识的对照实验？",
+          "装置的力范围和响应时间是多少？",
+          "如何将结构适配与主动触觉分别验证？"
+        ]
+      },
+      "glossary": [
+        {
+          "term": "气动驱动",
+          "english": "Pneumatic actuation",
+          "definition": "用压缩空气或气囊内压力变化产生力与位移。",
+          "aliases": [
+            "气动",
+            "pneumatic"
+          ]
+        },
+        {
+          "term": "足弓",
+          "english": "Foot arch",
+          "definition": "足底由骨骼及软组织形成的弓形构造，参与受力分布与运动。",
+          "aliases": [
+            "arch"
+          ]
+        },
+        {
+          "term": "压力分布",
+          "english": "Pressure distribution",
+          "definition": "接触面不同位置的单位面积受力大小，可用于识别局部高压与支撑情况。",
+          "aliases": []
+        }
+      ],
+      "events": [],
+      "notes": [],
+      "deletedAt": null,
+      "review": {
+        "level": "abstract",
+        "track": "explore",
+        "reviewedAt": "2026-12-16",
+        "scores": {
+          "novelty": 4,
+          "relevance": 4.5,
+          "evidence": null,
+          "inspiration": 5
+        },
+        "sources": [
+          "https://sa2026.conference-schedule.org/presentation/?id=emt_147&sess=sess275",
+          "https://tingxiaowu.github.io/",
+          "https://openalex.org/authors/A5023417532"
+        ],
+        "origin": {
+          "id": "doi:10.1145/3829251.3839422",
+          "doi": "10.1145/3829251.3839422",
+          "sourceUrl": "https://doi.org/10.1145/3829251.3839422",
+          "status": "优先推荐",
+          "priority": "high",
+          "addedAt": "2026-12-15T04:43:40.000Z",
+          "source": "public-literature",
+          "note": "PneuStep: A Soft Pneumatic-based Foot Haptic Device for Walking Experience on Different Terrains in VR；Huzhaorui Kang 等；SIGGRAPH Asia 2026 Emerging Technologies。足弓连续力和振动反馈，与可穿戴足部结构相关；官方会议与作者主页核实研究，DOI和首次在线日期待核实。https://sa2026.conference-schedule.org/presentation/?id=emt_147&sess=sess275"
+        }
+      }
     },
     {
       "id": "url:https://arxiv.org/abs/2611.37505",
       "doi": "",
       "sourceUrl": "https://arxiv.org/abs/2611.37505",
-      "status": "待推荐",
-      "priority": "medium",
-      "addedAt": "2026-12-15T04:43:40.000Z",
-      "source": "public-literature",
-      "note": "Vibe Coding Reality: Rapid Prototyping of Spatially Aware Augmented Reality Applications；Jan Kolberg, Michael Pabst, Shohei Mori, Dieter Schmalstieg；arXiv 预印本。语义场景图驱动空间AR原型，作者主页交叉核验；尚未确认正式发表及质量门槛。"
+      "title": "Vibe Coding Reality: Rapid Prototyping of Spatially Aware Augmented Reality Applications",
+      "storyTitle": "让AI不只理解代码，还理解应用要运行的真实房间",
+      "firstOnlineDate": "2026-11-27",
+      "authors": [
+        "Jan Kolberg",
+        "Michael Pabst",
+        "Shohei Mori",
+        "Dieter Schmalstieg"
+      ],
+      "venue": "arXiv · cs.HC（预印本）",
+      "keywords": [
+        "semantic scene graph",
+        "vibe coding",
+        "AR",
+        "WebXR",
+        "IoT"
+      ],
+      "quality": {
+        "type": "preprint",
+        "verified": false
+      },
+      "evaluations": {
+        "explore": {
+          "level": "fulltext",
+          "scores": {
+            "novelty": 4,
+            "relevance": 3,
+            "evidence": 3.5,
+            "inspiration": 4.5
+          },
+          "reason": "arXiv摘要、作者出版记录与PDF文本可交叉核对；PDF截图失败，未完成逐图视觉复核；预印本不满足已核验正式发表门槛。 来源：https://arxiv.org/abs/2611.37505；https://borowiecki.dev/pdf/2611.37505#page=1；https://schmalstieg.github.io/pubdetail"
+        }
+      },
+      "hook": "通过结构化描述现实空间，让自然语言生成的AR程序能查询物体位置、关系及可连接设备。",
+      "summaryZh": "【研究问题】自然语言生成软件已经可以创建常见应用，但AR程序若不了解真实场景，就很难把数字内容准确放到现实物体附近，也无法判断环境里有什么设备可用。研究尝试让代码生成智能体拥有可以查询的空间信息。\n\n【具体方法】系统将真实物体、空间关系与物联网设备信息组织成语义场景图，使智能体在生成代码时查询环境，并让生成的WebXR应用运行时读取实时环境信息。系统还检查代码能否合理作用于当前房间，例如要求的物体是否存在。这把开放式自然语言任务变成带有环境约束的程序生成问题。\n\n【关键结果】作者重建16个已有AR应用并进行120个示例测试；10名有相关经验的参与者完成40个生成任务。其中35个任务获得5级评分的最高两档，占87.5%，提示次数中位数为2，平均耗时12.8分钟，系统可用性量表平均85分。该成功定义包含4分与5分，不是所有任务都无缺陷。文中报告指向操作、抓取交互、空间表示粒度和资产质量仍有问题。\n\n【科研启发】同样的思路可以应用于计算制造助手：先把设备限制、材料参数、几何约束与实际实验数据整理为机器可查询的结构，再让AI生成可执行的设计或验证步骤。与直接让模型凭文字生成完整几何相比，可检查输入是否满足制造条件，减少不可实现方案。验证时应比较相同任务下无结构化环境信息的模型，并记录失败类型和修正次数。\n\n【局限】属于尚未核实正式发表的预印本；专家样本小，任务评分存在主观性，不能据此证明对任意现实空间都可靠。当前正文文本可读但PDF截图请求失败，未复现代码、资产及实验记录。",
+      "limitations": "arXiv摘要、作者出版记录与PDF文本可交叉核对；PDF截图失败，未完成逐图视觉复核；预印本不满足已核验正式发表门槛。",
+      "readingQuestions": {
+        "before": [
+          "空间数据与普通文本提示有什么区别？",
+          "如何判断AI生成程序在真实环境可执行？",
+          "可用性评分是否等于实际正确率？"
+        ],
+        "after": [
+          "87.5%的成功标准是什么？",
+          "如何补充场景图对空间细节的不足？",
+          "怎样建立可检查的制造约束数据库？"
+        ]
+      },
+      "glossary": [
+        {
+          "term": "语义场景图",
+          "english": "Semantic scene graph",
+          "definition": "用节点表示现实物体、用连接表示它们的位置或语义关系，使程序可以查询环境。",
+          "aliases": [
+            "场景图",
+            "SSG"
+          ]
+        },
+        {
+          "term": "增强现实",
+          "english": "Augmented reality",
+          "definition": "将虚拟内容叠加到真实环境并保持空间关联。",
+          "aliases": [
+            "AR"
+          ]
+        },
+        {
+          "term": "WebXR",
+          "english": "WebXR",
+          "definition": "允许网页访问兼容的虚拟现实或增强现实设备与相关追踪能力的一套接口。",
+          "aliases": []
+        },
+        {
+          "term": "物联网",
+          "english": "Internet of Things",
+          "definition": "可通过网络传递信息或接受控制的实体设备系统。",
+          "aliases": [
+            "IoT"
+          ]
+        },
+        {
+          "term": "系统可用性量表",
+          "english": "System Usability Scale",
+          "definition": "由10个问题构成的标准化主观可用性问卷，结果换算到0至100分。",
+          "aliases": [
+            "SUS"
+          ]
+        },
+        {
+          "term": "Vibe coding",
+          "english": "Vibe coding",
+          "definition": "通过自然语言描述目标，让AI生成或修改程序，再由使用者检验运行结果。",
+          "aliases": [
+            "vibe coding",
+            "自然语言生成软件"
+          ]
+        }
+      ],
+      "events": [],
+      "notes": [],
+      "deletedAt": null,
+      "review": {
+        "level": "fulltext",
+        "track": "explore",
+        "reviewedAt": "2026-12-16",
+        "scores": {
+          "novelty": 4,
+          "relevance": 3,
+          "evidence": 3.5,
+          "inspiration": 4.5
+        },
+        "sources": [
+          "https://arxiv.org/abs/2611.37505",
+          "https://borowiecki.dev/pdf/2611.37505#page=1",
+          "https://schmalstieg.github.io/pubdetail"
+        ],
+        "origin": {
+          "id": "url:https://arxiv.org/abs/2611.37505",
+          "doi": "",
+          "sourceUrl": "https://arxiv.org/abs/2611.37505",
+          "status": "待推荐",
+          "priority": "medium",
+          "addedAt": "2026-12-15T04:43:40.000Z",
+          "source": "public-literature",
+          "note": "Vibe Coding Reality: Rapid Prototyping of Spatially Aware Augmented Reality Applications；Jan Kolberg, Michael Pabst, Shohei Mori, Dieter Schmalstieg；arXiv 预印本。语义场景图驱动空间AR原型，作者主页交叉核验；尚未确认正式发表及质量门槛。"
+        }
+      }
     }
   ],
+  "candidates": [],
   "recommendationEvents": [],
   "journalCache": []
 }

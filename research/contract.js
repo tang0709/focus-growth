@@ -46,7 +46,7 @@
 
   function quality(q) {
     return shape(q, ["type", "verified", "casZone", "jif", "dataYear", "source", "verifiedAt",
-      "tier", "tierSource", "topTierVerified"]) && ["journal", "conference"].includes(q.type) &&
+      "tier", "tierSource", "topTierVerified"]) && ["journal", "conference", "preprint"].includes(q.type) && (q.type !== "preprint" || q.verified === false) &&
       typeof q.verified === "boolean" && (q.casZone == null || integer(q.casZone, 1, 4)) &&
       (q.jif == null || (Number.isFinite(q.jif) && q.jif >= 0)) &&
       (q.dataYear == null || integer(q.dataYear, 1900, 9999)) && (q.source == null || url(q.source)) &&
@@ -67,7 +67,18 @@
   var userFields = ["status", "feedback", "deletedAt", "notes", "thoroughlyReadAt", "answers"];
   var textFields = ["storyTitle", "venue", "summaryZh", "originalAbstract", "hook", "innovation", "limitations"];
   var paperFields = ["id", "doi", "sourceUrl", "title", "firstOnlineDate", "authors", "keywords",
-    "quality", "evaluations", "readingQuestions", "events", "glossary"].concat(textFields, userFields);
+    "quality", "evaluations", "readingQuestions", "events", "glossary", "review"].concat(textFields, userFields);
+  function reviewValid(r,p) {
+    return shape(r,["level","track","reviewedAt","scores","sources","origin"]) &&
+      ["fulltext","related-fulltext","abstract","metadata"].includes(r.level) && tracks.includes(r.track) && !!C.dateOnly(r.reviewedAt) &&
+      shape(r.scores,C.DIMENSIONS) && C.DIMENSIONS.every(d=>r.scores[d]===null||C.validHalf(r.scores[d])) &&
+      (["fulltext","related-fulltext"].includes(r.level)?C.DIMENSIONS.every(d=>C.validHalf(r.scores[d])):r.scores.evidence===null) &&
+      list(r.sources,20,url) && r.sources.length>0 &&
+      shape(r.origin,["id","doi","sourceUrl","status","priority","addedAt","source","note"]) &&
+      r.origin.id===C.keyOf(p) && r.origin.id===C.keyOf(r.origin) && url(r.origin.sourceUrl) &&
+      C.CANDIDATE_STATUSES.includes(r.origin.status) && ["low","medium","high"].includes(r.origin.priority) &&
+      instant(r.origin.addedAt) && nonempty(r.origin.source,100) && str(r.origin.note,1000);
+  }
   function glossaryEntry(g) {
     return shape(g,["term","english","aliases","definition","example","sourceUrl"]) &&
       nonempty(g.term,120) && nonempty(g.english,200) && nonempty(g.definition,1500) &&
@@ -78,8 +89,10 @@
     ensure(shape(p, paperFields) && !!C.keyOf(p) &&
       (p.id === undefined || p.id === C.keyOf(p)) && (p.doi === undefined || p.doi === "" || !!C.normalizeDoi(p.doi)) &&
       (p.sourceUrl === undefined || url(p.sourceUrl)) && nonempty(p.title, 1000) &&
-      !!C.dateOnly(p.firstOnlineDate) && quality(p.quality) && shape(p.evaluations, tracks) &&
-      Object.keys(p.evaluations).length && Object.values(p.evaluations).every(evaluation), path);
+      (!!C.dateOnly(p.firstOnlineDate) || (p.review && p.firstOnlineDate===null && !(p.events||[]).length)) && quality(p.quality) && shape(p.evaluations, tracks) &&
+      (Object.keys(p.evaluations).length || (p.review && !(p.events||[]).length)) && Object.values(p.evaluations).every(evaluation) &&
+      (!own(p,"review") || reviewValid(p.review,p)), path);
+    ensure(!(p.events||[]).length || (C.dateOnly(p.firstOnlineDate) && Object.keys(p.evaluations).length && p.quality.type!=="preprint"),path+".formal");
     ensure(textFields.every(key => !own(p, key) || str(p[key], 30000)) &&
       ["authors", "keywords"].every(key => !own(p, key) || list(p[key], 200, item => nonempty(item, 300))) &&
       (!own(p,"glossary") || (list(p.glossary,150,glossaryEntry) &&
@@ -207,10 +220,11 @@
     var candidates = current.candidates.map(c => c.status !== "已排除" &&
       papers.some(p => C.keyOf(p) === c.id && p.events?.length) ? Object.assign({}, c, { status: "已推荐" }) : c);
     for (var p of incoming) {
-      if (!papers.find(record => record.id === p.id)?.events?.length && !candidates.some(c => c.id === p.id)) {
+      if (!p.review && !papers.find(record => record.id === p.id)?.events?.length && !candidates.some(c => c.id === p.id)) {
         candidates.push(C.createCandidate(p.doi || p.sourceUrl));
       }
     }
+    candidates = candidates.filter(c=>!papers.some(p=>p.review && equal(p.review.origin,c)));
     return archive(Object.assign({}, current, { papers, candidates }), today, true);
   }
 
